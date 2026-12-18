@@ -346,14 +346,13 @@ function ptable(us){
   return `<button class="el c-${k}" data-a="lsel" data-id="${esc(u.id)}" title="${esc(u.name)} · ${esc(PT_CAT[k][1])}"><span class="z">${num[u.id]}</span>${rl?`<span class="rl">${esc(rl)}</span>`:''}<span class="sy">${esc(u.sym||u.name.slice(0,2))}</span><span class="nm">${esc(u.name)}</span></button>`};
  const ph=t=>`<div class="el ph" aria-hidden="true"><span class="sy">–</span><span class="nm">${esc(t)}</span></div>`;
  const grp=(k,nr,rom,title,extra)=>`<div class="pg g-${k} c-${k}"><div class="pgh"><b>${nr}</b><span>${rom}</span><em>${title}</em></div><div class="pgt">${g[k].length?g[k].map(u=>el(u,k)).join(''):ph(extra||'noch frei')}</div></div>`;
- const used=['ad','me','re','te'].filter(k=>g[k].length||k!=='te');   // ruhende (wartet, pausiert, raus) bleiben versteckt, bis Kevin sie aktiv stellt
+ // ruhende (wartet, pausiert, raus) bleiben versteckt, bis Kevin sie aktiv stellt
  return `<div class="pt mt${g.te.length?'':' nt'}">
  ${grp('ad','1','IA','Admin')}
  ${grp('me','2','IIA','Mentoren')}
  ${grp('re','3–12','Nebengruppen','Reagenzien','noch keine')}
- ${g.te.length?grp('te','18','VIIIA','Edelgas · Test'):''}
- </div>
- <div class="plg">${used.map(k=>`<span class="c-${k}"><i></i><b>${esc(PT_CAT[k][0])}</b> = ${esc(PT_CAT[k][1])}</span>`).join('')}</div>`;
+ ${g.te.length?grp('te','18','VIIIA','Test-Zugang'):''}
+ </div>`;
 }
 function loginSheet(u,err,busy){
  sheet(`<h2>${esc(u.name)}<button class="btn g s" data-a="sheetClose">Schließen</button></h2>
