@@ -400,7 +400,7 @@ function kontoCard(){
  const me=ME();
  return `<div class="card"><h2>${ico(I.key)}Passwort ändern</h2>
  <form data-form="mypw"><input type="text" name="username" value="${esc(me.id)}" autocomplete="username" hidden>
- <div class="fields"><label>Altes Passwort<input type="password" name="old" autocomplete="current-password" required></label><label>Neues Passwort<input type="password" name="pw" autocomplete="new-password" minlength="6" required></label><label>Neues Passwort nochmal<input type="password" name="pw2" autocomplete="new-password" minlength="6" required></label></div>
+ <div class="fields"><label>Altes Passwort<input type="password" name="old" autocomplete="current-password" required></label><label>Neues Passwort<input type="password" name="pw" autocomplete="new-password" minlength="4" required></label><label>Neues Passwort nochmal<input type="password" name="pw2" autocomplete="new-password" minlength="4" required></label></div>
  <button class="btn mt">Passwort speichern</button></form></div>
  <div class="card mt"><h2>${ico(I.user)}Abmelden</h2><p class="hint" style="margin-top:0">Auf diesem Gerät abmelden. Deine Daten bleiben gespeichert.</p><button class="btn g mt" data-a="logout">Abmelden</button></div>`;
 }
@@ -759,7 +759,7 @@ document.addEventListener('submit',async e=>{
  }
  if(kind==='mypw'){
   if(v('pw')!==v('pw2')){toast('Die zwei neuen Passwörter sind nicht gleich.');return}
-  if(v('pw').length<6){toast('Mindestens 6 Zeichen.');return}
+  if(v('pw').length<4){toast('Mindestens 4 Zeichen.');return}
   send([{o:'mypw',old:fm.elements.old.value,pw:fm.elements.pw.value}],{after:r=>{if(r[0]&&r[0].t){token=r[0].t;ls.set('cs-t',token);toast('Passwort geändert.');closeSheet()}}});
   fm.reset();return;
  }
