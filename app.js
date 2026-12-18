@@ -330,10 +330,30 @@ function statsCard(pid){
 function viewLogin(){
  return `<div class="main"><div class="top"><div class="brand"><b>Catalystik</b> Synthesis<small>Mentoring-Board</small></div>
  <button class="tb" data-a="skinOpen" title="Skin wählen">${I.pal}<span class="lbl">Skin</span></button></div>
- <section class="hero"><div class="hlab">Anmelden</div><h1>Wähle dein Element</h1><p>Tippe auf deinen Namen und gib dein Passwort ein. Danach bleibst du auf diesem Gerät angemeldet.</p></section>
+ <section class="hero"><div class="hlab">Anmelden · Periodensystem der Reagenzien</div><h1>Wähle dein Element</h1><p>Tippe auf deinen Namen und gib dein Passwort ein. Danach bleibst du auf diesem Gerät angemeldet.</p></section>
  ${loginErr?`<div class="note mt">${esc(loginErr)}</div>`:''}
- ${loginUsers?loginUsers.length?`<div class="ptable mt">${loginUsers.map((u,i)=>`<button class="el" style="--c:${COLORS[(((+u.color||0)%10)+10)%10]}" data-a="lsel" data-id="${esc(u.id)}"><span class="z">${i+1}</span><span class="rl">${esc(ROLE_N[u.role]||'')}</span><span class="sy">${esc(u.sym||u.name.slice(0,2))}</span><span class="nm">${esc(u.name)}</span></button>`).join('')}</div>`:'<div class="card mt"><p class="empty">Noch keine Logins freigeschaltet.</p></div>':'<p class="load">Lädt …</p>'}
+ ${loginUsers?loginUsers.length?ptable(loginUsers):'<div class="card mt"><p class="empty">Noch keine Logins freigeschaltet.</p></div>':'<p class="load">Lädt …</p>'}
  <p class="ver">Catalystik Synthesis ${VER}</p></div>`;
+}
+/* Login als Periodensystem: 1. Hauptgruppe Admin, 2. Mentoren, Nebengruppen = aktive Reagenzien,
+   18. Gruppe (Edelgase, reagieren nicht) = Test-Zugänge, Lanthanoide-Zeile darunter = ruhende Reagenzien */
+const PT_CAT={ad:['Alkalimetall','Admin'],me:['Erdalkalimetall','Mentor'],re:['Übergangsmetall','Reagenz'],te:['Edelgas','Test-Zugang'],ru:['Lanthanoid','ruhend']};
+function ptable(us){
+ const R=u=>u.role==='admin'?'ad':u.role==='mentor'?'me':u.status==='test'?'te':(!u.status||u.status==='aktiv')?'re':'ru';
+ const g={ad:[],me:[],re:[],te:[],ru:[]};us.forEach(u=>g[R(u)].push(u));
+ let z=0;const num={};['ad','me','re','te'].forEach(k=>g[k].forEach(u=>num[u.id]=++z));
+ const el=(u,k)=>{const rl=k==='me'&&u.kap?'Kap '+u.kap:k==='ru'?u.status:'';
+  return `<button class="el c-${k}" data-a="lsel" data-id="${esc(u.id)}" title="${esc(u.name)} · ${esc(PT_CAT[k][1])}"><span class="z">${num[u.id]}</span>${rl?`<span class="rl">${esc(rl)}</span>`:''}<span class="sy">${esc(u.sym||u.name.slice(0,2))}</span><span class="nm">${esc(u.name)}</span></button>`};
+ const ph=t=>`<div class="el ph" aria-hidden="true"><span class="sy">–</span><span class="nm">${esc(t)}</span></div>`;
+ const grp=(k,nr,rom,title,extra)=>`<div class="pg g-${k} c-${k}"><div class="pgh"><b>${nr}</b><span>${rom}</span><em>${title}</em></div><div class="pgt">${g[k].length?g[k].map(u=>el(u,k)).join(''):ph(extra||'noch frei')}</div></div>`;
+ const used=['ad','me','re','te'].filter(k=>g[k].length||k!=='te');   // ruhende (wartet, pausiert, raus) bleiben versteckt, bis Kevin sie aktiv stellt
+ return `<div class="pt mt${g.te.length?'':' nt'}">
+ ${grp('ad','1','IA','Admin')}
+ ${grp('me','2','IIA','Mentoren')}
+ ${grp('re','3–12','Nebengruppen','Reagenzien','noch keine')}
+ ${g.te.length?grp('te','18','VIIIA','Edelgas · Test'):''}
+ </div>
+ <div class="plg">${used.map(k=>`<span class="c-${k}"><i></i><b>${esc(PT_CAT[k][0])}</b> = ${esc(PT_CAT[k][1])}</span>`).join('')}</div>`;
 }
 function loginSheet(u,err,busy){
  sheet(`<h2>${esc(u.name)}<button class="btn g s" data-a="sheetClose">Schließen</button></h2>
