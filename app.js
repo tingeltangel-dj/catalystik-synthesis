@@ -86,6 +86,7 @@ function norm(p){
  p.extra=(Array.isArray(p.extra)?p.extra:[]).filter(isObj);
  p.extra.forEach(x=>{x.kap=String(x.kap??'A');x.t=String(x.t??'');x.steps=(Array.isArray(x.steps)?x.steps:[]).filter(isObj)});
  p.notes=(Array.isArray(p.notes)?p.notes:[]).filter(isObj);
+ p.vw=isObj(p.vw)?p.vw:{};
  if(typeof p.color!=='number')p.color=+p.color||0;
  p.status=p.status||'aktiv';p.name=String(p.name??p.id);p.sym=String(p.sym??'');
  return p;
@@ -105,6 +106,28 @@ function units(p,k){
  return out;
 }
 const isDone=u=>!!u.st&&(u.st.s==='ok'||u.st.s==='done');
+/* Videos: selbst abgehakt oder automatisch, sobald die Hausaufgabe dazu bestanden ist */
+const VIDS=()=>D&&D.vids||{};
+function vidState(p,v){
+ const bid=v.b||v.id;let blk=null;
+ for(const k in TPL())for(const b of TPL()[k])if(b.id===bid)blk=b;
+ const ss=blk?(blk.steps||[]).filter(s=>!/_v$/.test(s.id)):[];
+ if(ss.length&&ss.every(s=>isDone({st:p.steps[s.id]||null})))return{hw:true,d:ss.map(s=>p.steps[s.id].d).sort().pop()};
+ if(p.vw[v.id])return{self:true,d:p.vw[v.id]};
+ return null;
+}
+function vidRows(p,k,mode){
+ const vs=VIDS()[k]||[];if(!vs.length)return'';
+ const can=mode==='admin'||(mode==='view'&&ME().id===p.id);
+ const n=vs.filter(v=>vidState(p,v)).length;
+ return `<div class="sec">Videos · ${n}/${vs.length} geguckt</div>`+vs.map(v=>{
+  const s=vidState(p,v),ok=!!s,lock=!can||(s&&s.hw);
+  const meta=s?(s.hw?'geguckt · Hausaufgabe bestanden':'geguckt '+fmt(s.d)):can?'antippen = geguckt':'noch nicht geguckt';
+  const inner=`<span class="bx">${ok?'✓':''}</span><span class="t">${esc(v.id.replace('-','.')+' · '+v.t)}<small>${esc(meta)}</small></span>`;
+  if(lock)return `<div class="step vd ${ok?'ok':''} ro">${inner}</div>`;
+  return `<button class="step vd ${ok?'ok':''}" data-a="vw" data-pid="${esc(p.id)}" data-id="${esc(v.id)}" role="checkbox" aria-checked="${ok}">${inner}</button>`;
+ }).join('');
+}
 function eff(p,k){
  const man=p.kap[k]||'gesperrt',us=units(p,k);
  let auto='gesperrt';
@@ -258,6 +281,7 @@ function chapterCard(p,k,name,mode){
  const done=us.filter(isDone).length,admin=mode==='admin';
  let h=`<div class="card mt"><h2>${ico(k==='P'?I.star:k==='A'?I.plus:I.book,k==='P'||k==='A'?'var(--cy2)':'')}${esc(k==='P'?'Eigenes Projekt':k==='A'?'Aufgaben von Kevin':'Kap. '+k+' · '+name)}<span class="r">${us.length?done+'/'+us.length+' ':''}${st?`<span class="chip ${st}">${st}</span>`:''}</span></h2>`;
  if(k==='P'&&admin)h+=`<p class="hint" style="margin-top:0">Läuft neben den Kapiteln her, sobald jemand ein eigenes Projekt mitbringt.</p>`;
+ h+=vidRows(p,k,mode);
  blocks.forEach(b=>{const bu=us.filter(u=>u.block===b);if(!bu.length)return;h+=`<div class="sec">${esc(b.t)}</div>`+bu.map(u=>stepRow(p,u,mode)).join('')});
  if(!blocks.some(b=>us.some(u=>u.block===b))&&!xs.length)h+=`<p class="empty">${k==='A'?'Gerade keine Aufgaben.':'Die Hausaufgaben für dieses Kapitel kommen noch.'}</p>`;
  if(xs.length&&k!=='A')h+=`<div class="sec">Extra-Aufgaben</div>`;
@@ -722,6 +746,7 @@ document.addEventListener('click',e=>{
   case 'nth':noteTh=t.dataset.th;render();return;
   case 'edit':edit=!edit;render();return;
   case 'step':stepTap(p,t.dataset.id);return;
+  case 'vw':{const id=t.dataset.id,old=p.vw[id],nv=!old;send([{o:'vw',pid:p.id,vid:id,v:nv}],{local:()=>{if(nv)p.vw[id]=today();else delete p.vw[id]},label:nv?'Video als geguckt markiert.':'Haken entfernt.',undo:{ops:[{o:'vw',pid:p.id,vid:id,v:!nv}],local:()=>{if(old)p.vw[id]=old;else delete p.vw[id]}}});return}
   case 'kap':{const k=t.dataset.k,man=p.kap[k]||'gesperrt',nv=man==='gesperrt'?'frei':'gesperrt';change(p,[{o:'kap',pid:p.id,k,v:nv}],()=>{p.kap[k]=nv},'Kap. '+k+' ist jetzt '+(nv==='frei'?'frei':'gesperrt')+'.');return}
   case 'col':{const i=+t.dataset.i;change(p,[{o:'field',pid:p.id,f:'color',v:i}],()=>{p.color=i},false);return}
   case 'xdel':if(armed(t))change(p,[{o:'task-',pid:p.id,id:t.dataset.id}],()=>{p.extra=p.extra.filter(x=>x.id!==t.dataset.id)},'Aufgabe gelöscht.');return;
