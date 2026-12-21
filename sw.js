@@ -1,5 +1,5 @@
 /* Catalystik Synthesis – Offline-Hülle. Holt immer zuerst die neueste Fassung, sonst die gespeicherte. */
-const CACHE = 'cs-1.1';
+const CACHE = 'cs-1.2';
 const FILES = ['./', 'index.html', 'app.js', 'config.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

@@ -1,7 +1,7 @@
 /* Catalystik Synthesis – Board · App (Schüler, Mentoren, Masterboard) */
 (()=>{
 'use strict';
-const VER='1.1';
+const VER='1.2';
 const C=window.CS_CFG||{};
 const GUILD='1575605635322744907';
 const CH=[['0','Willkommen'],['1','Mindset'],['2','Pre-Modul'],['3.1','Kick & Bass'],['3.2','Drums'],['3.3','Leads'],['3.4','Rhythmik'],['3.5','One-Shots & Ear Candy'],['4','Arrangement'],['5','Mixing'],['6','Mastering'],['7','Zusatz'],['8','Mirrorworld'],['9','Versatile']];
@@ -40,7 +40,10 @@ const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const today=()=>iso(new Date());
 const parse=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
-const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],WDL=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'],MOL=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const monthOf=s=>s.slice(0,8)+'01';
+const zeit=s=>s.von?s.von+'–'+s.bis:'Uhrzeit offen';
+const sesKey=s=>s.d+(s.von||'99');
 const fmt=s=>{if(!s)return'';const d=parse(s);return isNaN(d)?'':WD[d.getDay()]+' '+pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'};
 const okD=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s))&&!isNaN(parse(s));
 const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
@@ -62,7 +65,6 @@ let D=null;                       /* Daten vom Server */
 let loginUsers=null,loginErr='';
 let sync='ok',undo=null,toastTm=null;
 let sel='',tab='uebersicht',edit=false,selTh=null,noteTh='sonst';
-let wkAll=monday(today()),wkMe=monday(today());
 let addDay='',sesEdit='';
 let selJ='';
 const jDrafts={};
@@ -304,40 +306,59 @@ function lockedCard(p){
 }
 
 /* ---------- Kalender ---------- */
-function wkNav(which,mon){
- const end=addDays(mon,6),pm=parse(mon),pe=parse(end);
- return `<span class="wknav"><button class="btn g s" data-a="wk" data-w="${which}" data-d="-7" aria-label="Woche davor">‹</button><button class="wkl" data-a="wk" data-w="${which}" data-d="0" title="Zu dieser Woche">KW ${kw(mon)}<small>${pad(pm.getDate())}.${pad(pm.getMonth()+1)}.–${pad(pe.getDate())}.${pad(pe.getMonth()+1)}.</small></button><button class="btn g s" data-a="wk" data-w="${which}" data-d="7" aria-label="Woche danach">›</button></span>`;
-}
 function sesRow(pid,s){
  const t=today(),past=s.d<=t,a=`data-pid="${esc(pid)}" data-id="${esc(s.id)}"`;
- if(sesEdit===s.id)return `<form class="sesf" data-form="sesedit" ${a}><input type="date" name="d" value="${esc(s.d)}" required><input type="time" name="von" value="${esc(s.von)}" required><span>bis</span><input type="time" name="bis" value="${esc(s.bis)}" required><button class="btn s">Speichern</button><button type="button" class="btn g s" data-a="sesEditX">Abbrechen</button></form>`;
+ if(sesEdit===s.id)return `<form class="sesf" data-form="sesedit" ${a}><input type="date" name="d" value="${esc(s.d)}" min="2020-01-01" max="2099-12-31" required aria-label="Tag"><input type="time" name="von" value="${esc(s.von)}" aria-label="von"><span>bis</span><input type="time" name="bis" value="${esc(s.bis)}" aria-label="bis"><button class="btn s">Speichern</button><button type="button" class="btn g s" data-a="sesOhne">Ohne Uhrzeit speichern</button><button type="button" class="btn g s" data-a="sesEditX">Abbrechen</button></form>`;
  return `<div class="ses ${s.st}">
-  <span class="tm">${esc(s.von)}–${esc(s.bis)}</span>
+  <span class="tm">${esc(zeit(s))}</span>
   <span class="sst">${past?`<button class="chip${s.st==='ja'?' on':''}" data-a="sesSt" data-v="ja" ${a}>✅ gemacht</button><button class="chip${s.st==='nein'?' on':''}" data-a="sesSt" data-v="nein" ${a}>❌ ausgefallen</button>`:'<small>geplant</small>'}</span>
   <span class="sact"><button class="ib" data-a="sesEdit" ${a} title="Ändern" aria-label="Ändern">✎</button><button class="ib" data-a="sesDel" ${a} title="Löschen" aria-label="Löschen">✕</button></span>
   ${s.st==='ja'?`<span class="moods">Wie war's?${MOODS.map(([m,e,l])=>`<button class="mood${s.m===m?' on':''}" data-a="sesMood" data-m="${m}" ${a} title="${l}" aria-label="${l}">${e}</button>`).join('')}</span>`:''}
  </div>`;
 }
-function calView(pid){
- const mon=wkMe,t=today(),list=calOf(pid),tp=tplOf(pid);
- const days=[0,1,2,3,4,5,6].map(i=>addDays(mon,i));
- const rows=days.map(d=>{
-  const ss=list.filter(s=>s.d===d).sort((a,b)=>a.von.localeCompare(b.von)),dd=parse(d);
-  return `<div class="cday${d===t?' today':''}${d<t?' past':''}"><div class="cdh"><b>${WD[dd.getDay()]}</b> ${pad(dd.getDate())}.${pad(dd.getMonth()+1)}.${d===t?' <span class="chip frei">heute</span>':''}</div>
-  <div class="cdb">${ss.map(s=>sesRow(pid,s)).join('')}
-  ${addDay===d?`<form class="sesf" data-form="sesadd" data-pid="${esc(pid)}" data-d="${d}"><input type="time" name="von" value="${esc(lastTimes(pid)[0])}" required><span>bis</span><input type="time" name="bis" value="${esc(lastTimes(pid)[1])}" required><button class="btn s">Eintragen</button><button type="button" class="btn g s" data-a="addX">Abbrechen</button></form>`:`<button class="addses" data-a="addSes" data-d="${d}">+ Session</button>`}</div></div>`;
- }).join('');
- const tplTxt=tp.length?tp.slice().sort((a,b)=>a.wd-b.wd||a.von.localeCompare(b.von)).map(e=>WD[e.wd%7]+' '+e.von+'–'+e.bis).join(' · '):'';
- const thisWeek=list.filter(s=>s.d>=mon&&s.d<=addDays(mon,6));
- return `<div class="card"><h2>${ico(I.cal)}Studio-Sessions<span class="r">${wkNav('me',mon)}</span></h2>
- <p class="hint" style="margin-top:0">Trag ein, wann du Musik machst. Danach hakst du ab, ob die Session stattgefunden hat und wie sie war.</p>
- <div class="cal">${rows}</div>
- <div class="sec">Vorlage für jede Woche</div>
- <p class="hint" style="margin-top:0">${tplTxt?'Deine Vorlage: '+esc(tplTxt):'Noch keine Vorlage. Trag eine Woche ein und speicher sie als Vorlage. Bei Schichtdienst einfach jede Woche anpassen.'}</p>
- <div class="row mt">${tp.length?`<button class="btn" data-a="tplFill" data-pid="${esc(pid)}">Diese Woche aus Vorlage füllen</button>`:''}${thisWeek.length?`<button class="btn g" data-a="tplSave" data-pid="${esc(pid)}">Diese Woche als Vorlage speichern</button>`:''}</div>
- </div>`;
+/* Monatskalender wie im Life OS: Tag antippen = ansehen, nochmal antippen = eintragen, wischen = blättern.
+   w = 'me' (Kalender einer Person) oder 'all' (Masterboard, alle zusammen) */
+const calS={me:{m:monthOf(today()),s:today(),p:''},all:{m:monthOf(today()),s:today(),p:''}};
+function calMove(w,n){const c=calS[w],d=parse(c.m);d.setMonth(d.getMonth()+n);c.m=iso(d);c.s=c.m===monthOf(today())?today():c.m;c.p='';addDay='';sesEdit=''}
+function calMonth(w,itemsOf,max){
+ const c=calS[w],m=parse(c.m),t=today(),first=(m.getDay()+6)%7,n=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+ let h=`<div class="c5head"><button class="c5nav" data-a="cm" data-w="${w}" data-n="-1" aria-label="Monat zurück">‹</button><b>${MOL[m.getMonth()]} ${m.getFullYear()}</b><button class="c5nav" data-a="cm" data-w="${w}" data-n="1" aria-label="Monat vor">›</button>${c.m!==monthOf(t)||c.s!==t?`<button class="c5today" data-a="ctoday" data-w="${w}">Heute</button>`:''}</div>
+ <div class="c5grid" data-w="${w}">${['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<div class="c5wd">${x}</div>`).join('')}${'<div></div>'.repeat(first)}`;
+ for(let i=1;i<=n;i++){
+  const d=c.m.slice(0,8)+pad(i),E=itemsOf(d);
+  h+=`<button class="c5d${d===t?' today':''}${d===c.s?' sel':''}${d<t?' past':''}" data-a="cday" data-w="${w}" data-d="${d}" aria-label="${i}. ${MOL[m.getMonth()]}, ${E.length} Session${E.length===1?'':'s'}"><span class="n">${i}</span>
+  <span class="c5ev">${E.slice(0,max).map(e=>`<em class="${e.st}" style="--c:${e.c}">${esc(e.t)}${e.i?' '+e.i:''}</em>`).join('')}${E.length>max?`<em class="more">+${E.length-max}</em>`:''}</span>
+  <span class="c5dots">${E.slice(0,4).map(e=>`<i class="${e.st}" style="--c:${e.c}"></i>`).join('')}</span></button>`;
+ }
+ return h+'</div>';
 }
-function lastTimes(pid){const l=calOf(pid);const s=l[l.length-1];return s?[s.von,s.bis]:['19:00','21:00']}
+function dayHead(d){const x=parse(d),n=Math.round((x-parse(today()))/864e5);return `<h2>${WDL[x.getDay()]}, ${x.getDate()}. ${MOL[x.getMonth()]}<span class="r">${n===0?'heute':n===1?'morgen':n===-1?'gestern':n>0?'in '+n+' Tagen':'vor '+(-n)+' Tagen'}</span></h2>`}
+function upNext(list,row){const t=today(),l=list.filter(e=>e.s.d>=t&&!e.s.st).sort((a,b)=>sesKey(a.s).localeCompare(sesKey(b.s)));return `<div class="card"><h2>${ico(I.cal)}Als Nächstes${l.length>5?`<span class="r">${l.length} geplant</span>`:''}</h2>${l.length?`<div class="items">${l.slice(0,5).map(row).join('')}</div>`:'<p class="empty">Noch keine Session geplant.</p>'}</div>`}
+function calView(pid){
+ const c=calS.me,list=calOf(pid),p=P(pid),k=p?col(p):'var(--cy)',tp=tplOf(pid),mon=monday(c.s),dd=parse(c.s);
+ const on=d=>list.filter(s=>s.d===d).sort((a,b)=>sesKey(a).localeCompare(sesKey(b)));
+ const tplTxt=tp.slice().sort((a,b)=>a.wd-b.wd||a.von.localeCompare(b.von)).map(e=>WD[e.wd%7]+' '+e.von+'–'+e.bis).join(' · ');
+ const wk=list.some(s=>s.d>=mon&&s.d<=addDays(mon,6)&&s.von),ds=on(c.s);
+ return `<div class="c5wrap"><div class="card">${calMonth('me',d=>on(d).map(s=>({t:s.von?zeit(s):'Session',c:k,st:s.st,i:sesIcon(s)})),2)}
+ <p class="hint">Tag antippen zeigt ihn an, nochmal antippen trägt eine Session ein.</p></div>
+ <div class="c5side"><div class="card">${dayHead(c.s)}
+ <div class="cdb">${ds.map(s=>sesRow(pid,s)).join('')||'<p class="empty">Nichts eingetragen.</p>'}</div>
+ ${addDay===c.s?`<form class="sesf mt" data-form="sesadd" data-pid="${esc(pid)}" data-d="${c.s}"><input type="time" name="von" value="${esc(lastTimes(pid)[0])}" aria-label="von"><span>bis</span><input type="time" name="bis" value="${esc(lastTimes(pid)[1])}" aria-label="bis"><button class="btn s">Eintragen</button><button type="button" class="btn g s" data-a="sesOhne">Ohne Uhrzeit eintragen</button><button type="button" class="btn g s" data-a="addX">Abbrechen</button></form>`:`<button class="btn c5add" data-a="addSes" data-d="${c.s}">+ Session am ${pad(dd.getDate())}.${pad(dd.getMonth()+1)}. eintragen</button>`}</div>
+ ${upNext(list.map(s=>({s})),({s})=>`<button class="item" data-a="cgo" data-w="me" data-d="${s.d}"><span class="dot" style="--c:${k}"></span><span class="t">${esc(fmt(s.d))}<small>${esc(zeit(s))}</small></span></button>`)}</div></div>
+ <div class="card mt"><h2>${ico(I.cal)}Vorlage für jede Woche<span class="r">KW ${kw(mon)}</span></h2>
+ <p class="hint" style="margin-top:0">${tp.length?'Deine Vorlage: '+esc(tplTxt):'Noch keine Vorlage. Trag eine Woche mit Uhrzeiten ein und speicher sie als Vorlage. Bei Schichtdienst einfach jede Woche anpassen.'}</p>
+ ${tp.length||wk?`<div class="row mt">${tp.length?`<button class="btn" data-a="tplFill" data-pid="${esc(pid)}">KW ${kw(mon)} aus Vorlage füllen</button>`:''}${wk?`<button class="btn g" data-a="tplSave" data-pid="${esc(pid)}">KW ${kw(mon)} als Vorlage speichern</button>`:''}</div>`:''}</div>`;
+}
+function calAllCard(){
+ const c=calS.all,A=act(),all=A.flatMap(p=>calOf(p.id).map(s=>({p,s})));
+ const on=d=>all.filter(e=>e.s.d===d).sort((a,b)=>sesKey(a.s).localeCompare(sesKey(b.s)));
+ const row=({p,s},wd)=>`<button class="item" data-a="sel" data-id="${esc(p.id)}" data-tab="kalender" data-d="${s.d}"><span class="dot" style="--c:${col(p)}"></span><span class="t">${esc(p.name)}<small>${wd?esc(fmt(s.d))+' · ':''}${esc(zeit(s))}${s.st==='ja'?' · gemacht '+sesIcon(s):s.st==='nein'?' · ausgefallen':s.d<today()?' · nicht abgehakt':''}</small></span></button>`;
+ const ds=on(c.s),end=addDays(addDays(c.m,31).slice(0,8)+'01',-1),mo=all.filter(e=>e.s.d>=c.m&&e.s.d<=end),ja=mo.filter(e=>e.s.st==='ja').length;
+ return `<div class="c5wrap mt"><div class="card"><h2>${ico(I.cal)}Wer produziert wann?</h2>${calMonth('all',d=>on(d).map(({p,s})=>({t:p.name,c:col(p),st:s.st,i:sesIcon(s)})),3)}
+ <p class="hint">${mo.length?ja+' von '+mo.length+' Sessions in diesem Monat gemacht.':'In diesem Monat hat noch niemand eine Session eingetragen.'} ❌ ausgefallen · ❔ nicht abgehakt · Smiley = wie es lief</p></div>
+ <div class="c5side"><div class="card">${dayHead(c.s)}${ds.length?`<div class="items">${ds.map(e=>row(e)).join('')}</div>`:'<p class="empty">Nichts eingetragen.</p>'}</div>${upNext(all,e=>row(e,1))}</div></div>`;
+}
+function lastTimes(pid){const l=calOf(pid).filter(s=>s.von);const s=l[l.length-1];return s?[s.von,s.bis]:['19:00','21:00']}
 function statsCard(pid){
  const t=today(),list=calOf(pid),past=list.filter(s=>s.d<=t);
  const ja=past.filter(s=>s.st==='ja'),nein=past.filter(s=>s.st==='nein'),offen=past.filter(s=>!s.st&&s.d<t);
@@ -473,7 +494,7 @@ function rUebersicht(p){
  <div class="pbar big"><span style="width:${pc}%"></span></div>
  ${t.length?h:'<p class="empty">Gerade ist noch keine Hausaufgabe freigeschaltet.</p>'}</div>
  <div class="grid mt">
- <div class="card"><h2>${ico(I.cal,c)}Deine Woche<span class="r">KW ${kw(mon)}</span></h2>${ws.length?`<div class="items">${ws.map(s=>`<div class="item"><span class="dot" style="--c:${c}"></span><span class="t">${esc(fmt(s.d))} · ${esc(s.von)}–${esc(s.bis)}<small>${s.st==='ja'?'gemacht '+sesIcon(s):s.st==='nein'?'ausgefallen':s.d<today()?'noch nicht abgehakt':'geplant'}</small></span></div>`).join('')}</div>`:'<p class="empty">Für diese Woche ist noch keine Session eingetragen.</p>'}<button class="btn g mt" data-a="tab" data-tab="kalender">Kalender öffnen</button></div>
+ <div class="card"><h2>${ico(I.cal,c)}Deine Woche<span class="r">KW ${kw(mon)}</span></h2>${ws.length?`<div class="items">${ws.map(s=>`<div class="item"><span class="dot" style="--c:${c}"></span><span class="t">${esc(fmt(s.d))} · ${esc(zeit(s))}<small>${s.st==='ja'?'gemacht '+sesIcon(s):s.st==='nein'?'ausgefallen':s.d<today()?'noch nicht abgehakt':'geplant'}</small></span></div>`).join('')}</div>`:'<p class="empty">Für diese Woche ist noch keine Session eingetragen.</p>'}<button class="btn g mt" data-a="tab" data-tab="kalender">Kalender öffnen</button></div>
  <div class="card" style="--c:${c}"><h2>${ico(I.flask,c)}Kapitel<span class="r">${pct(p)} %</span></h2><div class="pbar" style="background:var(--item);margin-bottom:8px"><span style="width:${pct(p)}%"></span></div><div class="items">${CH.filter(([k])=>eff(p,k)!=='gesperrt').map(([k,name])=>{const us=units(p,k),st=eff(p,k);return `<div class="item"><span class="t">Kap. ${esc(k)} · ${esc(name)}</span>${us.length?`<span class="cd">${us.filter(isDone).length}/${us.length}</span>`:''}<span class="chip ${st}">${st}</span></div>`}).join('')||'<p class="empty">Noch kein Kapitel frei.</p>'}</div><button class="btn g mt" data-a="tab" data-tab="kapitel">Alle Kapitel</button></div>
  </div>${jTeaser(p)}`;
 }
@@ -536,17 +557,6 @@ function board(){
  if(!list.length)return `<div class="card mt"><h2>${ico(I.flask)}Wer hängt wo?</h2><p class="empty">Gerade ist keine Hausaufgabe freigeschaltet.</p></div>`;
  const open=list.reduce((n,r)=>n+r.open.length,0);
  return `<div class="card mt"><h2>${ico(I.flask)}Wer hängt wo?<span class="r">${open} offen</span></h2>${list.map(r=>{const n=r.open.length,w=Math.round(r.done/r.all*100);return `<div class="brow"><div class="bh"><span class="t">${esc(r.t)}<small>${esc(kLabel(r.k))}${r.k==='P'||r.k==='A'?'':' · '+esc(r.kn)}</small></span><span class="n">${n?`<b>${n}</b> offen`:'alle bestanden ✓'} · ${r.done}/${r.all}</span></div><div class="pbar"><span style="width:${w}%"></span></div>${n?`<div class="chips">${r.open.map(p=>`<button class="pc" style="--c:${col(p)}" data-a="sel" data-id="${esc(p.id)}" data-tab="kapitel"><i></i>${esc(p.name)}</button>`).join('')}</div>`:''}</div>`}).join('')}<p class="hint">Name antippen öffnet die Hausaufgaben dieser Person.</p></div>`;
-}
-function weekCard(){
- const mon=wkAll,t=today(),A=act();
- const cols=[0,1,2,3,4,5,6].map(i=>{
-  const d=addDays(mon,i),dd=parse(d),items=[];
-  A.forEach(p=>calOf(p.id).filter(s=>s.d===d).forEach(s=>items.push({p,s})));
-  items.sort((a,b)=>a.s.von.localeCompare(b.s.von));
-  return `<div class="wday${d===t?' today':''}"><div class="wdh"><b>${WD[dd.getDay()]}</b> ${pad(dd.getDate())}.${pad(dd.getMonth()+1)}.</div>${items.length?items.map(({p,s})=>`<button class="wses ${s.st}" style="--c:${col(p)}" data-a="sel" data-id="${esc(p.id)}" data-tab="kalender"><i></i><span>${esc(p.name)}<small>${esc(s.von)}–${esc(s.bis)} ${sesIcon(s)}</small></span></button>`).join(''):'<p class="wnone">–</p>'}</div>`;
- }).join('');
- const st=weekStats(A.map(p=>p.id),mon);
- return `<div class="card mt"><h2>${ico(I.cal)}Wer produziert wann?<span class="r">${wkNav('all',mon)}</span></h2><div class="week">${cols}</div><p class="hint">${st.all?st.ja+' von '+st.all+' Sessions gemacht.':'In dieser Woche hat noch niemand eine Session eingetragen.'} ✅ gemacht · ❌ ausgefallen · ❔ nicht abgehakt · Smiley = wie es lief</p></div>`;
 }
 function taskGroups(){
  const g=new Map();
@@ -675,7 +685,7 @@ function viewAdmin(){
  <div class="card mt"><h2>${ico(I.flask)}Reagenzien<span class="r">antippen für Details</span></h2>${A.length?`<div class="tiles">${A.map(tile).join('')}</div>`:'<p class="empty">Noch keine aktiven Teilnehmer.</p>'}</div>
  <div class="card mt"><h2>${ico(I.alert,'var(--yel)')}Als Nächstes</h2>${nextList()}</div>
  ${person(P(sel))}
- ${weekCard()}
+ ${calAllCard()}
  ${taskCard()}
  <div class="card mt"><h2>${ico(I.pause,'var(--mu2)')}Wartet, pausiert, raus oder Test</h2>${O.length?`<div class="tiles">${O.map((p,i)=>tile(p,A.length+i)).join('')}</div>`:'<p class="empty">Niemand.</p>'}
   <form class="row mt" data-form="add"><label>Neuer Teilnehmer<input name="n" placeholder="Name"></label><label style="flex:0 1 110px">Kürzel<input name="s" maxlength="3" placeholder="Ax"></label><button class="btn">Hinzufügen</button></form></div>
@@ -781,25 +791,29 @@ document.addEventListener('click',e=>{
   case 'skin':skin=t.dataset.id;applySkin();if(D&&token){D.me.skin=skin;send([{o:'skin',v:skin}])}skinSheet();return;
   case 'undo':doUndo();return;
   case 'lsel':{const u=(loginUsers||[]).find(x=>x.id===t.dataset.id);if(u)loginSheet(u);return}
-  case 'logout':logout(false);return;
+  case 'logout':for(const w in calS)calS[w]={m:monthOf(today()),s:today(),p:''};logout(false);return;
   case 'retry':if(token)boot();return;
   case 'acctOpen':acctSheet();return;
   case 'claudeOpen':claudeSheet();return;
   case 'usersOpen':usersSheet();return;
   case 'copy':copyText(JOBS[t.dataset.job]());return;
   case 'copyPw':{const ta=document.getElementById('pwtxt');if(ta)copyText(ta.value);return}
-  case 'tab':tab=t.dataset.tab;edit=false;addDay='';sesEdit='';render();return;
-  case 'sel':{const same=sel===t.dataset.id;sel=t.dataset.id;edit=false;selTh=null;selJ='';addDay='';sesEdit='';tab=t.dataset.tab||(same?tab:'uebersicht');try{history.replaceState(null,'','#'+encodeURIComponent(sel))}catch(x){}render();const s=document.getElementById('person');if(s){const r=s.getBoundingClientRect();if(!same||t.dataset.tab||r.top>innerHeight*.6||r.bottom<80)s.scrollIntoView({block:'start',behavior:reduced()?'auto':'smooth'})}return}
-  case 'wk':{const d=+t.dataset.d,w=t.dataset.w;if(w==='all')wkAll=d?addDays(wkAll,d):monday(today());else wkMe=d?addDays(wkMe,d):monday(today());addDay='';sesEdit='';render();return}
-  case 'addSes':addDay=t.dataset.d;sesEdit='';render();{const f=root.querySelector('[data-form="sesadd"] input');if(f)f.focus()}return;
+  case 'tab':tab=t.dataset.tab;edit=false;addDay='';sesEdit='';calS.me.p='';render();return;
+  case 'sel':{const same=sel===t.dataset.id;sel=t.dataset.id;edit=false;selTh=null;selJ='';addDay='';sesEdit='';calS.me.p='';tab=t.dataset.tab||(same?tab:'uebersicht');if(t.dataset.d)calS.me={m:monthOf(t.dataset.d),s:t.dataset.d,p:t.dataset.d};try{history.replaceState(null,'','#'+encodeURIComponent(sel))}catch(x){}render();const s=document.getElementById('person');if(s){const r=s.getBoundingClientRect();if(!same||t.dataset.tab||r.top>innerHeight*.6||r.bottom<80)s.scrollIntoView({block:'start',behavior:reduced()?'auto':'smooth'})}return}
+  case 'cm':calMove(t.dataset.w,+t.dataset.n);render();return;
+  case 'ctoday':calS[t.dataset.w]={m:monthOf(today()),s:today(),p:''};addDay='';sesEdit='';render();return;
+  case 'cday':{const c=calS[t.dataset.w],d=t.dataset.d;sesEdit='';if(t.dataset.w==='me')addDay=c.p===d?d:'';c.s=c.p=d;render();return}
+  case 'cgo':{const d=t.dataset.d;calS[t.dataset.w]={m:monthOf(d),s:d,p:d};addDay='';sesEdit='';render();return}
+  case 'addSes':addDay=t.dataset.d;sesEdit='';render();return;
+  case 'sesOhne':{const f=t.closest('form');f.elements.von.value='';f.elements.bis.value='';f.requestSubmit();return}
   case 'addX':addDay='';render();return;
   case 'sesEdit':sesEdit=t.dataset.id;addDay='';render();return;
   case 'sesEditX':sesEdit='';render();return;
   case 'sesSt':{const pid=t.dataset.pid,id=t.dataset.id;sesLocal(pid,id,s=>{const old={st:s.st,m:s.m},v=s.st===t.dataset.v?'':t.dataset.v;send([{o:'ses',pid,id,patch:{st:v,m:v==='ja'?s.m:0}}],{local:()=>{s.st=v;if(v!=='ja')s.m=0},label:v==='ja'?'Gemacht! Wie war sie?':v==='nein'?'Als ausgefallen eingetragen.':'Zurückgesetzt.',undo:{ops:[{o:'ses',pid,id,patch:old}],local:()=>{s.st=old.st;s.m=old.m}}})});return}
   case 'sesMood':{const pid=t.dataset.pid,id=t.dataset.id,m=+t.dataset.m;sesLocal(pid,id,s=>{const v=s.m===m?0:m;send([{o:'ses',pid,id,patch:{m:v}}],{local:()=>{s.m=v}})});return}
   case 'sesDel':{const pid=t.dataset.pid,id=t.dataset.id;sesLocal(pid,id,(s,l)=>{const copy=clone(s);send([{o:'ses-',pid,id}],{local:()=>{const i=l.indexOf(s);if(i>=0)l.splice(i,1)},label:'Session gelöscht.',undo:{ops:[{o:'ses+',pid,s:copy}],local:()=>{calOf(pid).push(copy)}}})});return}
-  case 'tplSave':{const pid=t.dataset.pid,mon=wkMe,end=addDays(mon,6),tpl=calOf(pid).filter(s=>s.d>=mon&&s.d<=end).map(s=>({wd:((parse(s.d).getDay()+6)%7)+1,von:s.von,bis:s.bis}));const old=clone(tplOf(pid));send([{o:'ctpl',pid,tpl}],{local:()=>{D.ctpl=D.ctpl||{};D.ctpl[pid]=tpl},label:'Als Vorlage gespeichert.',undo:{ops:[{o:'ctpl',pid,tpl:old}],local:()=>{D.ctpl[pid]=old}}});return}
-  case 'tplFill':{const pid=t.dataset.pid;send([{o:'ctplfill',pid,mon:wkMe}],{after:r=>toast(r[0]&&r[0].n?(r[0].n===1?'1 Session':r[0].n+' Sessions')+' aus der Vorlage eingetragen.':'Die Woche hatte schon alles aus der Vorlage.')});return}
+  case 'tplSave':{const pid=t.dataset.pid,mon=monday(calS.me.s),end=addDays(mon,6),tpl=calOf(pid).filter(s=>s.von&&s.d>=mon&&s.d<=end).map(s=>({wd:((parse(s.d).getDay()+6)%7)+1,von:s.von,bis:s.bis}));const old=clone(tplOf(pid));send([{o:'ctpl',pid,tpl}],{local:()=>{D.ctpl=D.ctpl||{};D.ctpl[pid]=tpl},label:'Als Vorlage gespeichert.',undo:{ops:[{o:'ctpl',pid,tpl:old}],local:()=>{D.ctpl[pid]=old}}});return}
+  case 'tplFill':{const pid=t.dataset.pid;send([{o:'ctplfill',pid,mon:monday(calS.me.s)}],{after:r=>toast(r[0]&&r[0].n?(r[0].n===1?'1 Session':r[0].n+' Sessions')+' aus der Vorlage eingetragen.':'Die Woche hatte schon alles aus der Vorlage.')});return}
  }
   if(a==='jsel'){selJ=t.dataset.th;render();return}
  if(!D||!p)return;
@@ -858,13 +872,17 @@ document.addEventListener('submit',async e=>{
  const pid=fm.dataset.pid,p=pid?P(pid):null;
  if(kind==='sesadd'){
   const s={id:uid(),d:fm.dataset.d,von:v('von'),bis:v('bis'),st:'',m:0};
-  if(!s.von||!s.bis)return;
-  addDay='';
+  if(!s.von!==!s.bis){toast('Bitte beide Uhrzeiten eintragen oder „Ohne Uhrzeit“ nehmen.');return}
+  if(fm.dataset.sent)return;fm.dataset.sent='1';
+  addDay='';if(document.activeElement)document.activeElement.blur();
   send([{o:'ses+',pid,s}],{local:()=>{D.cal=D.cal||{};(D.cal[pid]=D.cal[pid]||[]).push(s)},label:'Session eingetragen.',undo:{ops:[{o:'ses-',pid,id:s.id}],local:()=>{D.cal[pid]=calOf(pid).filter(x=>x.id!==s.id)}}});
   return;
  }
  if(kind==='sesedit'){
   const id=fm.dataset.id,patch={d:v('d'),von:v('von'),bis:v('bis')};
+  if(!patch.von!==!patch.bis){toast('Bitte beide Uhrzeiten eintragen oder „Ohne Uhrzeit“ nehmen.');return}
+  if(!/^20\d\d-\d\d-\d\d$/.test(patch.d)){toast('Bitte das Datum prüfen.');return}
+  if(document.activeElement)document.activeElement.blur();calS.me={m:monthOf(patch.d),s:patch.d,p:patch.d};
   sesLocal(pid,id,s=>{const old={d:s.d,von:s.von,bis:s.bis};sesEdit='';send([{o:'ses',pid,id,patch}],{local:()=>Object.assign(s,patch),label:'Session geändert.',undo:{ops:[{o:'ses',pid,id,patch:old}],local:()=>Object.assign(s,old)}})});
   return;
  }
@@ -915,6 +933,10 @@ root.addEventListener('input',e=>{
  if(t.closest('[data-form="task"]')){if(t.name)taskDraft[t.name]=t.value;return}
  if(t.closest('[data-form="jr"]')){if(t.name)jDraft(t.closest('form').dataset.pid)[t.name]=t.value;return}
 });
+/* Kalender: nach links/rechts wischen blättert den Monat */
+let sw=null;
+root.addEventListener('touchstart',e=>{const g=e.target.closest('.c5grid');sw=g?{w:g.dataset.w,x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
+root.addEventListener('touchend',e=>{if(!sw)return;const x=e.changedTouches[0].clientX-sw.x,y=e.changedTouches[0].clientY-sw.y,w=sw.w;sw=null;if(Math.abs(x)>60&&Math.abs(x)>2*Math.abs(y)){calMove(w,x<0?1:-1);render()}},{passive:true});
 root.addEventListener('focusout',()=>{setTimeout(flushRender,150)});
 document.addEventListener('pointerdown',()=>{pressing=true},true);
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>{setTimeout(()=>{pressing=false;flushRender()},90)},true));
