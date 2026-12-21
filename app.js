@@ -1,7 +1,7 @@
 /* Catalystik Synthesis – Board · App (Schüler, Mentoren, Masterboard) */
 (()=>{
 'use strict';
-const VER='1.0';
+const VER='1.1';
 const C=window.CS_CFG||{};
 const GUILD='1575605635322744907';
 const CH=[['0','Willkommen'],['1','Mindset'],['2','Pre-Modul'],['3.1','Kick & Bass'],['3.2','Drums'],['3.3','Leads'],['3.4','Rhythmik'],['3.5','One-Shots & Ear Candy'],['4','Arrangement'],['5','Mixing'],['6','Mastering'],['7','Zusatz'],['8','Mirrorworld'],['9','Versatile']];
@@ -30,6 +30,7 @@ const I={
  lock:'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
  key:'<svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>',
  plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+ time:'<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.600-5.900L4 8.500"/><path d="M4 4v4.500h4.500M12 8v4.500l3 2"/></svg>',
  chart:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>'};
 
 /* ---------- Helfer ---------- */
@@ -63,6 +64,8 @@ let sync='ok',undo=null,toastTm=null;
 let sel='',tab='uebersicht',edit=false,selTh=null,noteTh='sonst';
 let wkAll=monday(today()),wkMe=monday(today());
 let addDay='',sesEdit='';
+let selJ='';
+const jDrafts={};
 const drafts={},taskDraft={t:'',txt:'',kap:'A'},taskTo=new Set();
 let skin=ls.get('cs-skin')||'catalystik';
 if(!SKINS.some(s=>s[0]===skin))skin='catalystik';
@@ -216,7 +219,7 @@ const queue=[];let flying=false;
 function send(ops,o={}){
  if(!D)return;
  if(o.local)try{o.local()}catch(e){}
- queue.push({ops,after:o.after});
+ queue.push({ops,after:o.after,fail:o.fail});
  if(o.label)toast(o.label,o.undo||null);
  softRender();pump();
 }
@@ -230,6 +233,7 @@ async function pump(){
   let i=0;batch.forEach(b=>{const res=(r.res||[]).slice(i,i+b.ops.length);i+=b.ops.length;if(b.after)try{b.after(res)}catch(e){}});
   setSync(queue.length?'busy':'ok');
  }catch(e){
+  batch.forEach(b=>{if(b.fail)try{b.fail()}catch(x){}});
   if(e.code==='login'){flying=false;logout(true);return}
   setSync('err');toast(e.message);
   try{setData(await api('boot'));softRender();setSync('ok')}catch(x){setSync('off')}
@@ -350,6 +354,63 @@ function statsCard(pid){
  <p class="hint">Heller Balken = geplant, kräftiger Balken = gemacht.</p></div>`;
 }
 
+/* ---------- Rückblick: was jemand geschrieben hat, nach Themen ---------- */
+const JT=[['warum','Warum ich Musik mache','Warum'],['j1','In 1 Jahr','1 Jahr',1],['j5','In 5 Jahren','5 Jahre',5],['j10','In 10 Jahren','10 Jahre',10],['mio','Die 1-Million-Euro-Frage','1 Million'],['sache','Lange aufgeschoben, jetzt erledigt','Aufgeschoben'],['zeiten','Meine Studiozeiten','Studiozeiten'],['handy','Meine Handyzeit','Handyzeit'],['start','So hat alles angefangen','Der Start'],['sonst','Sonstiges','Sonstiges']];
+const JG=[['ziele','Wo will ich hin?',['j1','j5','j10']],['alltag','Im Alltag',['sache','zeiten','handy']]];
+const jT=id=>JT.find(t=>t[0]===id)||JT[JT.length-1];
+const jrOf=id=>(D&&D.jr&&D.jr[id])||[];
+const fmtL=s=>{const d=parse(s);return isNaN(d)?'':pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear()};
+const addYears=(s,n)=>{const [y,m,d]=s.split('-').map(Number),x=new Date(y+n,m-1,d);if(x.getMonth()!==m-1)x.setDate(0);return iso(x)};
+function jDue(e){
+ const n=jT(e.th)[3];if(!n)return null;
+ const due=addYears(e.d,n),days=Math.round((parse(due)-parse(today()))/864e5);
+ return{due,now:days<=0,txt:days<=0?'Jetzt zurückschauen':days===1?'noch 1 Tag':days<=400?'noch '+days+' Tage':'noch '+Math.round(days/365.25)+' Jahre'};
+}
+function jEntry(p,e,mode){
+ const [ch,id]=String(e.m||'').split('/'),due=jDue(e);
+ return `<article class="jr">${due?`<div class="jd${due.now?' now':''}"><b>${esc(due.txt)}</b><span>Rückblick am ${esc(fmtL(due.due))}</span></div>`:''}
+ <p class="jt">${esc(e.t)}</p>
+ ${e.a?`<div class="jans"><small>Kevins Antwort</small><p>${esc(e.a)}</p></div>`:''}
+ <div class="jm"><span>Geschrieben am ${esc(fmtL(e.d))}</span>${ch&&id?`<a href="https://discord.com/channels/${GUILD}/${esc(ch)}/${esc(id)}" target="_blank" rel="noopener">In Discord ansehen</a>`:''}${mode==='admin'?`<button class="btn g s" data-a="jedit" data-pid="${esc(p.id)}" data-id="${esc(e.id)}">Bearbeiten</button><button class="btn g s" data-a="jdel" data-pid="${esc(p.id)}" data-id="${esc(e.id)}">Löschen</button>`:''}</div></article>`;
+}
+function jView(p,mode){
+ const c=col(p),all=jrOf(p.id),has=id=>all.some(e=>e.th===id),of=id=>all.filter(e=>e.th===id).sort((a,b)=>b.d.localeCompare(a.d));
+ const mine=mode!=='admin',cats=JT.filter(t=>has(t[0]));
+ if(selJ&&!has(selJ))selJ='';
+ let h=`<div class="card" style="--c:${c}"><h2>${ico(I.time,c)}Rückblick<span class="r">${all.length===1?'1 Text':all.length+' Texte'}</span></h2>`;
+ if(!all.length)return h+`<p class="empty">${mine?'Hier sammeln sich deine Antworten aus den Hausaufgaben, zum Beispiel warum du Musik machst und wo du in einem Jahr sein willst. Sobald Kevin sie einträgt, kannst du sie jederzeit nachlesen.':'Für '+esc(p.name)+' ist noch kein Text eingetragen.'}</p></div>`+(mine?'':jForm(p));
+ h+=`<p class="hint" style="margin-top:0">${mine?'Das hast du in deiner Vorstellung und deinen Hausaufgaben geschrieben. Schau immer mal wieder rein und vergleich, wo du heute stehst.':'So sieht '+esc(p.name)+' es auch auf der eigenen Seite.'}</p>
+ <div class="chips mt"><button class="chip${selJ?'':' on'}" data-a="jsel" data-th="">Alles</button>${cats.map(t=>`<button class="chip${selJ===t[0]?' on':''}" data-a="jsel" data-th="${t[0]}">${esc(t[2])}</button>`).join('')}</div></div>`;
+ const list=id=>of(id).map(e=>jEntry(p,e,mode)).join('');
+ const card=(title,body,cls)=>`<div class="card mt${cls?' '+cls:''}" style="--c:${c}"><h2 class="jh">${esc(title)}</h2>${body}</div>`;
+ if(selJ)h+=card(jT(selJ)[1],list(selJ),selJ==='warum'?'jbig':'');
+ else{
+  const done=new Set();
+  JT.forEach(t=>{
+   if(done.has(t[0]))return;
+   const g=JG.find(g=>g[2].includes(t[0])),ids=g?g[2].filter(has):has(t[0])?[t[0]]:[];
+   (g?g[2]:[t[0]]).forEach(x=>done.add(x));if(!ids.length)return;
+   h+=g?card(g[1],`<div class="jl${g[0]==='ziele'?' rail':''}">${ids.map(x=>`<section><h3>${esc(jT(x)[1])}</h3>${list(x)}</section>`).join('')}</div>`):card(t[1],list(t[0]),t[0]==='warum'?'jbig':'');
+  });
+ }
+ return h+(mine?'':jForm(p));
+}
+const jDraft=pid=>jDrafts[pid]=jDrafts[pid]||{id:'',th:'warum',d:today(),t:'',a:'',m:''};
+function jForm(p){
+ const f=jDraft(p.id);
+ return `<div class="card mt" id="jform" style="scroll-margin-top:84px"><h2>${ico(I.plus,'var(--cy2)')}${f.id?'Text bearbeiten':'Text eintragen'}</h2>
+ <form data-form="jr" data-pid="${esc(p.id)}"><div class="row"><label>Thema<select name="th">${JT.map(t=>`<option value="${t[0]}"${f.th===t[0]?' selected':''}>${esc(t[1])}</option>`).join('')}</select></label><label style="flex:0 1 190px">Geschrieben am<input type="date" name="d" value="${esc(f.d)}" required></label></div>
+ <label class="mt">Text von ${esc(p.name)}<textarea name="t" maxlength="6000" style="height:150px">${esc(f.t)}</textarea></label>
+ <label class="mt">Deine Antwort (freiwillig)<textarea name="a" maxlength="4000">${esc(f.a)}</textarea></label>
+ <label class="mt">Link zur Discord-Nachricht (freiwillig)<input name="m" value="${esc(f.m)}" placeholder="Rechtsklick auf die Nachricht, Nachrichtenlink kopieren"></label>
+ <div class="row mt"><button class="btn">${f.id?'Änderung speichern':'Eintragen'}</button>${f.id?`<button type="button" class="btn g" data-a="jcancel" data-pid="${esc(p.id)}">Abbrechen</button>`:''}</div></form></div>`;
+}
+function jTeaser(p){
+ const all=jrOf(p.id);if(!all.length)return'';
+ const c=col(p),e=all.filter(e=>e.th==='j1').pop()||all.filter(e=>e.th==='warum').pop()||all[all.length-1],due=jDue(e);
+ return `<div class="card mt" style="--c:${c}"><h2>${ico(I.time,c)}Rückblick<span class="r">${all.length===1?'1 Text':all.length+' Texte'}</span></h2><div class="sec">${esc(jT(e.th)[1])}</div><p class="jt">${esc(short(e.t,220))}</p>${due?`<p class="hint">Rückblick am ${esc(fmtL(due.due))} · ${esc(due.txt)}</p>`:''}<button class="btn g mt" data-a="tab" data-tab="rueckblick">Alles nachlesen</button></div>`;
+}
+
 /* ---------- Login ---------- */
 function viewLogin(){
  return `<div class="main"><div class="top"><div class="brand"><b>Catalystik</b> Synthesis<small>Mentoring-Board</small></div>
@@ -389,13 +450,13 @@ function loginSheet(u,err,busy){
 }
 
 /* ---------- Ansicht: Reagenz (Schüler) ---------- */
-const STABS=[['uebersicht','Übersicht'],['kapitel','Kapitel'],['kalender','Kalender'],['konto','Konto']];
+const STABS=[['uebersicht','Übersicht'],['kapitel','Kapitel'],['rueckblick','Rückblick'],['kalender','Kalender'],['konto','Konto']];
 function viewReagenz(){
  const p=people()[0];
  if(!p)return `<div class="main">${topbar()}<div class="card mt"><p class="empty">Für dich ist noch nichts angelegt. Sag Kevin Bescheid.</p></div></div>`;
  const t=todo(p),done=t.filter(isDone).length,wk=weekStats([p.id],monday(today()));
  if(!STABS.some(x=>x[0]===tab))tab='uebersicht';
- const body=tab==='kapitel'?rKapitel(p):tab==='kalender'?calView(p.id)+statsCard(p.id):tab==='konto'?kontoCard():rUebersicht(p);
+ const body=tab==='kapitel'?rKapitel(p):tab==='rueckblick'?jView(p,'view'):tab==='kalender'?calView(p.id)+statsCard(p.id):tab==='konto'?kontoCard():rUebersicht(p);
  return `<div class="main" style="--c:${col(p)}">${topbar()}
  <section class="hero"><div class="hlab">Catalystik Synthesis · Reagenz</div><h1>Hey ${esc(p.name)}</h1><p>Hier siehst du deine Kapitel, deine Hausaufgaben und deinen Studio-Kalender. Deine Abgaben postest du wie immer in deinem Discord-Channel${p.channel?` <b>#${esc(p.channel)}</b>`:''}. Kevin hakt sie hier ab.</p>
  <div class="kpis"><div class="kpi"><small>Fortschritt</small><b>${pct(p)} %</b></div><div class="kpi"><small>Bestanden</small><b>${done}/${t.length}</b></div><div class="kpi"><small>Sessions diese Woche</small><b>${wk.ja}/${wk.all}</b></div></div></section>
@@ -414,7 +475,7 @@ function rUebersicht(p){
  <div class="grid mt">
  <div class="card"><h2>${ico(I.cal,c)}Deine Woche<span class="r">KW ${kw(mon)}</span></h2>${ws.length?`<div class="items">${ws.map(s=>`<div class="item"><span class="dot" style="--c:${c}"></span><span class="t">${esc(fmt(s.d))} · ${esc(s.von)}–${esc(s.bis)}<small>${s.st==='ja'?'gemacht '+sesIcon(s):s.st==='nein'?'ausgefallen':s.d<today()?'noch nicht abgehakt':'geplant'}</small></span></div>`).join('')}</div>`:'<p class="empty">Für diese Woche ist noch keine Session eingetragen.</p>'}<button class="btn g mt" data-a="tab" data-tab="kalender">Kalender öffnen</button></div>
  <div class="card" style="--c:${c}"><h2>${ico(I.flask,c)}Kapitel<span class="r">${pct(p)} %</span></h2><div class="pbar" style="background:var(--item);margin-bottom:8px"><span style="width:${pct(p)}%"></span></div><div class="items">${CH.filter(([k])=>eff(p,k)!=='gesperrt').map(([k,name])=>{const us=units(p,k),st=eff(p,k);return `<div class="item"><span class="t">Kap. ${esc(k)} · ${esc(name)}</span>${us.length?`<span class="cd">${us.filter(isDone).length}/${us.length}</span>`:''}<span class="chip ${st}">${st}</span></div>`}).join('')||'<p class="empty">Noch kein Kapitel frei.</p>'}</div><button class="btn g mt" data-a="tab" data-tab="kapitel">Alle Kapitel</button></div>
- </div>`;
+ </div>${jTeaser(p)}`;
 }
 function rKapitel(p){
  const open=CH.filter(([k])=>eff(p,k)!=='gesperrt');
@@ -590,12 +651,12 @@ function tabLogin(p){
  <div class="row mt"><button class="btn" data-a="pwnew" data-uid="${esc(p.id)}" data-has="${u.hasPw?1:''}">${u.hasPw?'Neues Startpasswort':'Startpasswort erzeugen'}</button>${u.hasPw?`<button class="btn g" data-a="loginTog" data-uid="${esc(p.id)}" data-v="${u.off?1:0}">${u.off?'Login einschalten':'Login ausschalten'}</button>`:''}</div>
  <p class="hint">Das Passwort siehst du nur einmal. Schick es ${esc(p.name)} selbst, zum Beispiel als Discord-Nachricht. Unter „Konto“ kann ${esc(p.name)} es danach ändern.</p></div>`;
 }
-const ATABS=[['uebersicht','Übersicht'],['kapitel','Kapitel & Steps'],['kalender','Kalender'],['notizen','Notizen'],['profil','Profil'],['login','Login']];
+const ATABS=[['uebersicht','Übersicht'],['kapitel','Kapitel & Steps'],['rueckblick','Rückblick'],['kalender','Kalender'],['notizen','Notizen'],['profil','Profil'],['login','Login']];
 function person(p){
  if(!p)return'';
  if(!ATABS.some(x=>x[0]===tab))tab='uebersicht';
  const al=alertsOf(p.id),nx=nextStep(p),c=col(p);
- const body=tab==='kapitel'?tabKapitel(p):tab==='kalender'?calView(p.id)+statsCard(p.id):tab==='notizen'?tabNotizen(p):tab==='profil'?tabProfil(p):tab==='login'?tabLogin(p):tabUebersicht(p);
+ const body=tab==='kapitel'?tabKapitel(p):tab==='rueckblick'?jView(p,'admin'):tab==='kalender'?calView(p.id)+statsCard(p.id):tab==='notizen'?tabNotizen(p):tab==='profil'?tabProfil(p):tab==='login'?tabLogin(p):tabUebersicht(p);
  return `<section id="person" data-pid="${esc(p.id)}" class="mt" style="scroll-margin-top:76px">
  <div class="card" style="--c:${c}"><div class="who">${ico(esc(p.sym),c)}<div style="flex:1"><h3>${esc(p.name)}</h3><p>Discord: ${esc(p.discord||'–')} · #${esc(p.channel||'–')} · ${esc(p.status)} · aktiv ${esc(seenTxt((userOf(p.id)||{}).seen))}</p></div></div>
  ${al.length?`<div class="turn me">Du bist dran: ${al.length} neuer Post${al.length>1?'s':''} in #${esc(p.channel||'')}<small>${esc(fmtTs(al[0].at))}${al[0].txt?' · „'+esc(short(al[0].txt,80))+'“':''}</small></div>`:`<div class="turn">${nx.u?esc(p.name)+' ist dran':'Gerade nichts offen'}<small>${esc(nx.text)}</small></div>`}
@@ -728,7 +789,7 @@ document.addEventListener('click',e=>{
   case 'copy':copyText(JOBS[t.dataset.job]());return;
   case 'copyPw':{const ta=document.getElementById('pwtxt');if(ta)copyText(ta.value);return}
   case 'tab':tab=t.dataset.tab;edit=false;addDay='';sesEdit='';render();return;
-  case 'sel':{const same=sel===t.dataset.id;sel=t.dataset.id;edit=false;selTh=null;addDay='';sesEdit='';tab=t.dataset.tab||(same?tab:'uebersicht');try{history.replaceState(null,'','#'+encodeURIComponent(sel))}catch(x){}render();const s=document.getElementById('person');if(s){const r=s.getBoundingClientRect();if(!same||t.dataset.tab||r.top>innerHeight*.6||r.bottom<80)s.scrollIntoView({block:'start',behavior:reduced()?'auto':'smooth'})}return}
+  case 'sel':{const same=sel===t.dataset.id;sel=t.dataset.id;edit=false;selTh=null;selJ='';addDay='';sesEdit='';tab=t.dataset.tab||(same?tab:'uebersicht');try{history.replaceState(null,'','#'+encodeURIComponent(sel))}catch(x){}render();const s=document.getElementById('person');if(s){const r=s.getBoundingClientRect();if(!same||t.dataset.tab||r.top>innerHeight*.6||r.bottom<80)s.scrollIntoView({block:'start',behavior:reduced()?'auto':'smooth'})}return}
   case 'wk':{const d=+t.dataset.d,w=t.dataset.w;if(w==='all')wkAll=d?addDays(wkAll,d):monday(today());else wkMe=d?addDays(wkMe,d):monday(today());addDay='';sesEdit='';render();return}
   case 'addSes':addDay=t.dataset.d;sesEdit='';render();{const f=root.querySelector('[data-form="sesadd"] input');if(f)f.focus()}return;
   case 'addX':addDay='';render();return;
@@ -740,6 +801,7 @@ document.addEventListener('click',e=>{
   case 'tplSave':{const pid=t.dataset.pid,mon=wkMe,end=addDays(mon,6),tpl=calOf(pid).filter(s=>s.d>=mon&&s.d<=end).map(s=>({wd:((parse(s.d).getDay()+6)%7)+1,von:s.von,bis:s.bis}));const old=clone(tplOf(pid));send([{o:'ctpl',pid,tpl}],{local:()=>{D.ctpl=D.ctpl||{};D.ctpl[pid]=tpl},label:'Als Vorlage gespeichert.',undo:{ops:[{o:'ctpl',pid,tpl:old}],local:()=>{D.ctpl[pid]=old}}});return}
   case 'tplFill':{const pid=t.dataset.pid;send([{o:'ctplfill',pid,mon:wkMe}],{after:r=>toast(r[0]&&r[0].n?(r[0].n===1?'1 Session':r[0].n+' Sessions')+' aus der Vorlage eingetragen.':'Die Woche hatte schon alles aus der Vorlage.')});return}
  }
+  if(a==='jsel'){selJ=t.dataset.th;render();return}
  if(!D||!p)return;
  switch(a){
   case 'th':selTh=selTh===t.dataset.th?null:t.dataset.th;render();return;
@@ -761,6 +823,9 @@ document.addEventListener('click',e=>{
   case 'tall':{const A=act();if(A.every(q=>taskTo.has(q.id)))taskTo.clear();else A.forEach(q=>taskTo.add(q.id));render();return}
   case 'tto':{const id=t.dataset.id;if(taskTo.has(id))taskTo.delete(id);else taskTo.add(id);render();return}
   case 'tgdel':if(armed(t,'Bei allen löschen?')){const g=t.dataset.g;send([{o:'taskg-',g}],{local:()=>people().forEach(q=>{q.extra=q.extra.filter(x=>x.g!==g)}),label:'Aufgabe bei allen gelöscht.'})}return;
+  case 'jedit':{const e=jrOf(p.id).find(x=>x.id===t.dataset.id);if(!e)return;jDrafts[p.id]={id:e.id,th:e.th,d:e.d,t:e.t,a:e.a||'',m:e.m?`https://discord.com/channels/${GUILD}/${e.m}`:''};render();const f=document.getElementById('jform');if(f)f.scrollIntoView({block:'start',behavior:reduced()?'auto':'smooth'});return}
+  case 'jcancel':delete jDrafts[p.id];render();return;
+  case 'jdel':if(armed(t)){const pid=p.id,l=jrOf(pid),e=l.find(x=>x.id===t.dataset.id);if(!e)return;const copy=clone(e);if((jDrafts[pid]||{}).id===e.id)delete jDrafts[pid];send([{o:'j-',pid,id:e.id}],{local:()=>{D.jr[pid]=l.filter(x=>x!==e)},label:'Text gelöscht.',undo:{ops:[{o:'j+',pid,e:copy}],local:()=>{D.jr[pid]=jrOf(pid).concat([copy])}}})}return;
   case 'pwnew':{const uid=t.dataset.uid;if(t.dataset.has&&!armed(t,'Altes Passwort gilt dann nicht mehr. Sicher?'))return;const nm=nameOf({id:uid,name:(userOf(uid)||{}).name});send([{o:'pw',uid}],{after:r=>{if(r[0]&&r[0].pw)pwSheet(nm,r[0].pw)}});return}
   case 'loginTog':{const uid=t.dataset.uid,v=!!+t.dataset.v;send([{o:'login',uid,v}],{label:v?'Login eingeschaltet.':'Login ausgeschaltet.'});return}
   case 'udel':if(armed(t)){send([{o:'user-',uid:t.dataset.uid}],{after:()=>usersSheet(),label:'Zugang gelöscht.'})}return;
@@ -770,6 +835,7 @@ document.addEventListener('change',e=>{
  const t=e.target;
  if(t.dataset&&t.dataset.a2==='mkap'){send([{o:'role',uid:t.dataset.uid,role:'mentor',kap:t.value}],{label:'Kapitel geändert.',after:()=>usersSheet()});return}
  if(t.closest&&t.closest('[data-form="task"]')){if(t.name)taskDraft[t.name]=t.value;return}
+ if(t.closest&&t.closest('[data-form="jr"]')){if(t.name)jDraft(t.closest('form').dataset.pid)[t.name]=t.value;return}
  fieldEdit(e,true);
 });
 document.addEventListener('submit',async e=>{
@@ -814,6 +880,22 @@ document.addEventListener('submit',async e=>{
  }
  if(!p)return;
  if(kind==='note'){const t=v('t');if(!t)return;const n={id:uid(),d:today(),t,th:noteTh};change(p,[{o:'note+',pid:p.id,n}],()=>{p.notes.push(n)},'Notiz gespeichert.');delete drafts[p.id];selTh=noteTh;render();return}
+ if(kind==='jr'){
+  const f=jDraft(p.id),pid=p.id,lm=/channels\/\d+\/(\d+)\/(\d+)/.exec(v('m')),e={id:f.id||uid(),th:v('th'),d:v('d'),t:v('t'),a:v('a'),m:lm?lm[1]+'/'+lm[2]:''};
+  if(!e.t){toast('Der Text fehlt noch.');return}
+  if(!okD(e.d)){toast('Bitte ein Datum wählen.');return}
+  if(v('m')&&!lm){toast('Der Discord-Link passt nicht. Am besten „Nachrichtenlink kopieren“ nehmen.');return}
+  D.jr=D.jr||{};
+  const old=f.id?clone(jrOf(pid).find(x=>x.id===f.id)||null):null;
+  if(f.id&&!old){toast('Diesen Text gibt es nicht mehr.');delete jDrafts[pid];render();return}
+  const put=x=>()=>{D.jr[pid]=jrOf(pid).filter(y=>y.id!==x.id).concat([x])};
+  const keep=Object.assign({},f,{th:e.th,d:e.d,t:e.t,a:e.a,m:v('m')}),fail=()=>{if(!jDraft(pid).t)jDrafts[pid]=keep};   /* klappt das Speichern nicht, steht der Text wieder im Feld */
+  jDrafts[pid]={id:'',th:e.th,d:e.d,t:'',a:'',m:''};selJ='';
+  if(document.activeElement)document.activeElement.blur();
+  if(old)send([{o:'j',pid,id:e.id,e}],{fail,local:put(e),label:'Geändert.',undo:{ops:[{o:'j',pid,id:e.id,e:old}],local:put(old)}});
+  else send([{o:'j+',pid,e}],{fail,local:put(e),label:'Eingetragen. '+p.name+' sieht es jetzt auch.',undo:{ops:[{o:'j-',pid,id:e.id}],local:()=>{D.jr[pid]=jrOf(pid).filter(x=>x.id!==e.id)}}});
+  render();return;
+ }
  if(kind==='xadd'){const t=v('t');if(!t)return;send([{o:'task+',pids:[p.id],x:{t,kap:fm.dataset.kap}}],{label:'Extra-Aufgabe angelegt.'});return}
  if(kind==='xsadd'){const t=v('t');if(!t)return;send([{o:'taskstep+',pid:p.id,xid:fm.dataset.id,t}],{label:'Schritt angelegt.'});return}
 });
@@ -831,6 +913,7 @@ root.addEventListener('input',e=>{
  const t=e.target;
  if(t.name==='t'&&t.closest('[data-form="note"]')){const pid=t.closest('form').dataset.pid;if(pid)drafts[pid]=t.value;return}
  if(t.closest('[data-form="task"]')){if(t.name)taskDraft[t.name]=t.value;return}
+ if(t.closest('[data-form="jr"]')){if(t.name)jDraft(t.closest('form').dataset.pid)[t.name]=t.value;return}
 });
 root.addEventListener('focusout',()=>{setTimeout(flushRender,150)});
 document.addEventListener('pointerdown',()=>{pressing=true},true);

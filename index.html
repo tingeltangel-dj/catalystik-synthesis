@@ -283,6 +283,26 @@ button.chip{min-height:36px}
 .wses small{display:block;font:500 10.5px var(--mono);color:var(--mu2)}
 .wses.nein{opacity:.6}
 .wses:hover{border-color:var(--c)}
+/* Rückblick */
+.jh{font-size:17px!important;font-weight:800!important;letter-spacing:-.2px}
+.jr+.jr{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.jt{margin:0;font-size:14.5px;line-height:1.62;white-space:pre-wrap;overflow-wrap:anywhere;max-width:74ch}
+.jbig .jt{font-size:16.5px;line-height:1.6}
+.jd{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-bottom:8px;font-size:12.5px;color:var(--mu2)}
+.jd b{font:500 12px var(--mono);color:color-mix(in srgb,var(--c) var(--cw),var(--tx))}
+.jd.now b{color:var(--yel)}
+.jans{margin-top:14px;padding:11px 14px;border-radius:12px;background:var(--item);border:1px solid var(--line);max-width:74ch}
+.jans small{display:block;font-size:12px;font-weight:700;color:color-mix(in srgb,var(--c) var(--cw),var(--tx));margin-bottom:3px}
+.jans p{margin:0;font-size:13.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.jm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:12px;font-size:12px;color:var(--mu2)}
+.jm a{color:var(--cy);text-decoration:none;display:inline-flex;align-items:center;min-height:36px}.jm a:hover{text-decoration:underline}
+.jl{display:grid;gap:26px}
+.jl h3{margin:0 0 8px;font-size:15px;font-weight:800}
+.jl.rail{gap:0;--r:7px}
+.jl.rail section{position:relative;padding:0 0 28px 28px}
+.jl.rail section:last-child{padding-bottom:0}
+.jl.rail section::before{content:"";position:absolute;left:0;top:4px;width:14px;height:14px;border-radius:50%;border:2px solid var(--c);background:var(--panel);box-shadow:0 0 10px color-mix(in srgb,var(--c) 45%,transparent)}
+.jl.rail section:not(:last-child)::after{content:"";position:absolute;left:6px;top:24px;bottom:-2px;width:2px;background:color-mix(in srgb,var(--c) 38%,var(--line))}
 </style></head><body><div id="root"><p class="load">Lädt …</p></div><div id="toast" role="status" aria-live="polite"></div><div id="sheet"></div>
 <script src="config.js"></script>
 <script src="app.js"></script>
