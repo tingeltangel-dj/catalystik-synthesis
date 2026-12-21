@@ -324,7 +324,8 @@ function openList(p){
 /* Der nächste offene Schritt, wie ihn auch der Schüler sieht */
 const openTxt=y=>y.v?'Video '+(y.l.no?y.l.no+' ':'')+'gucken: '+y.l.t:uText(y.u);
 function nextStep(p){const x=openList(p)[0];return x?{u:x,k:x.k,text:openTxt(x)}:{text:CH.some(([k])=>eff(p,k)!=='gesperrt')?'Alles Offene ist erledigt':'Noch kein Kapitel frei'}}
-const uText=u=>u.ex&&!u.solo?u.ex.t+': '+(isDone(u)?u.t:u.n):isDone(u)?u.t:u.n;
+const VT=/^Video\s+(\d+(?:\.\d+)+)\s*(?:·|:|–)\s*(.+)$/;   /* Aufgabe, die „Video 1.4 · Titel“ heißt */
+const uText=u=>(u.ex&&!u.solo?u.ex.t+': '+(isDone(u)?u.t:u.n):isDone(u)?u.t:u.n).replace(/^(Video\s+[\d.]+)\s*·\s*/,'$1: ');
 
 const NAVS={reagenz:[['uebersicht','Heute',I.home],['kapitel','Kapitel',I.flask],['kalender','Kalender',I.cal],['rueckblick','Rückblick',I.time]],
  admin:[['heute','Überblick',I.home],['leute','Schüler',I.user],['kalender','Kalender',I.cal],['aufgaben','Aufgaben',I.book]]};
@@ -336,9 +337,9 @@ function topbar(){
  <button class="mebtn" data-a="acctOpen" aria-label="Konto und Einstellungen">${symT(me.sym||(p&&p.sym)||String(me.name||'').slice(0,2),p?col(p):'var(--cy)')}<span class="lbl">${esc(me.name||'')}</span></button></header>
  ${sync==='off'?'<div class="note">Der Speicher ist gerade nicht erreichbar. Du siehst den zuletzt geladenen Stand. Tippe oben auf „Offline“, um es nochmal zu versuchen.</div>':''}`;
 }
-function stepRow(p,u,mode){
+function stepRow(p,u,mode,label){
  const ok=isDone(u),ex=u.ex&&u.ex.txt&&(u.solo||u.ex.steps[0]&&u.ex.steps[0].id===u.id)?`<span class="xd">${esc(u.ex.txt)}</span>`:'';
- const inner=`<span class="bx">${ok?'✓':''}</span><span class="t">${esc(uText(u))}${ex}${ok?`<small>bestanden am ${esc(fmt(u.st.d))}</small>`:''}</span>`;
+ const inner=`<span class="bx">${ok?'✓':''}</span><span class="t">${esc(label||uText(u))}${ex}${ok?`<small>bestanden am ${esc(fmt(u.st.d))}</small>`:''}</span>`;
  if(mode==='view')return `<div class="step ${ok?'ok':''} ro">${inner}</div>`;
  return `<button class="step ${ok?'ok':''}" data-a="step" data-pid="${esc(p.id)}" data-id="${esc(u.id)}" role="checkbox" aria-checked="${ok}">${inner}</button>`;
 }
@@ -353,7 +354,9 @@ function lessonView(p,l,mode){
 }
 function extraView(p,k,mode){
  const us=units(p,k),xs=p.extra.filter(x=>x.kap===k),admin=mode==='admin';let h='';
- if(xs.length)h+=`<section class="les nn"><div>${k==='A'||k==='P'?'':'<h3>Extra-Aufgaben</h3>'}`+xs.map(x=>(admin?`<div class="xt"><span>${esc(x.t)}</span><button class="btn g s" data-a="xdel" data-pid="${esc(p.id)}" data-id="${esc(x.id)}">Löschen</button></div>`:'')+us.filter(u=>u.ex===x).map(u=>stepRow(p,u,mode)).join('')+(admin?`<details class="more" data-keep="xs-${esc(x.id)}"><summary>Schritt dazu</summary><form class="row" data-form="xsadd" data-pid="${esc(p.id)}" data-id="${esc(x.id)}"><label>Was ist zu tun?<input name="t" placeholder="z. B. Bassline neu bouncen"></label><button class="btn g">Hinzufügen</button></form></details>`:'')).join('')+'</div></section>';
+ const num=xs.filter(x=>VT.test(x.t)&&k!=='A'&&k!=='P'),rest=xs.filter(x=>!num.includes(x)),del=x=>`<button class="btn g s" data-a="xdel" data-pid="${esc(p.id)}" data-id="${esc(x.id)}">Löschen</button>`;
+ num.forEach(x=>{const [,no,t]=VT.exec(x.t);h+=`<section class="les"><span class="ln">${esc(no)}</span><div>${admin?`<div class="xt" style="margin-top:0"><h3 style="flex:1">${esc(t)}</h3>${del(x)}</div>`:`<h3>${esc(t)}</h3>`}${us.filter(u=>u.ex===x).map(u=>stepRow(p,u,mode,u.solo?(isDone(u)?'Hausaufgabe bestanden':'Hausaufgabe posten'):isDone(u)?u.t:u.n)).join('')}</div></section>`});
+ if(rest.length)h+=`<section class="les nn"><div>${k==='A'||k==='P'?'':'<h3>Extra-Aufgaben</h3>'}`+rest.map(x=>(admin?`<div class="xt"><span>${esc(x.t)}</span>${del(x)}</div>`:'')+us.filter(u=>u.ex===x).map(u=>stepRow(p,u,mode)).join('')+(admin?`<details class="more" data-keep="xs-${esc(x.id)}"><summary>Schritt dazu</summary><form class="row" data-form="xsadd" data-pid="${esc(p.id)}" data-id="${esc(x.id)}"><label>Was ist zu tun?<input name="t" placeholder="z. B. Bassline neu bouncen"></label><button class="btn g">Hinzufügen</button></form></details>`:'')).join('')+'</div></section>';
  if(admin)h+=`<details class="more" data-keep="x-${esc(k)}"><summary>Extra-Aufgabe für ${esc(p.name)}</summary><form class="row" data-form="xadd" data-pid="${esc(p.id)}" data-kap="${esc(k)}"><label>Titel<input name="t" placeholder="Was soll ${esc(p.name)} machen?"></label><button class="btn">Anlegen</button></form></details>`;
  return h;
 }
@@ -557,7 +560,7 @@ function nextCard(p){
  if(!L.length&&CH.every(([k])=>eff(p,k)==='gesperrt'))return `<section class="next g-a" style="grid-template-columns:minmax(0,1fr)"><div class="nb"><h2>Gleich geht’s los</h2><p class="nt">Kevin schaltet dein erstes Kapitel noch frei. Dann steht hier dein erster Schritt.</p></div></section>`;
  if(!L.length)return `<section class="next g-a" style="grid-template-columns:minmax(0,1fr)"><div class="nb"><h2>Alles erledigt</h2><p class="nt">Sobald Kevin das nächste Kapitel freischaltet, geht es hier weiter. Bis dahin: ab ins Studio.</p><div class="na"><button class="btn p" data-a="nav" data-id="kalender">Session planen</button></div></div></section>`;
  const x=L[0],k=x.k,g=(EL[k]||[0,0,'b'])[2],vid=x.l&&x.l.v,own=p.chid?dch(p.chid):dch(''),kn=p.channel?'#'+p.channel:'Discord';
- const title=x.v?x.l.t:x.l?x.l.t:uText(x.u),txt=x.v?'Schau dir das Video an.'+(x.l.us.length?' Danach kommt die Hausaufgabe dazu.':''):x.l?uText(x.u):x.u.ex&&x.u.ex.txt||'Mach die Aufgabe und zeig Kevin dein Ergebnis.';
+ const title=x.v?x.l.t:x.l?x.l.t:uText(x.u).replace(/^Video\s+[\d.]+:\s*/,''),txt=x.v?'Schau dir das Video an.'+(x.l.us.length?' Danach kommt die Hausaufgabe dazu.':''):x.l?uText(x.u):x.u.ex&&x.u.ex.txt||'Mach die Aufgabe und zeig Kevin dein Ergebnis.';
  const fl=[];if(vid)fl.push(['Video gucken',x.v?'nu':'ok']);
  if(!x.v||x.l.us.length){fl.push(['In Discord posten',x.v?'':'nu']);fl.push(['Kevin hakt ab',''])}
  const rest=L.slice(1,3);
