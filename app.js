@@ -1,7 +1,7 @@
 /* Catalystik Synthesis – Board · App (Schüler, Mentoren, Masterboard) */
 (()=>{
 'use strict';
-const VER='1.3';
+const VER='1.4';
 const C=window.CS_CFG||{};
 const GUILD='1575605635322744907';
 const CH=[['0','Willkommen'],['1','Mindset'],['2','Pre-Modul'],['3.1','Kick & Bass'],['3.2','Drums'],['3.3','Leads'],['3.4','Rhythmik'],['3.5','One-Shots & Ear Candy'],['4','Arrangement'],['5','Mixing'],['6','Mastering'],['7','Zusatz'],['8','Mirrorworld'],['9','Versatile']];
@@ -67,6 +67,7 @@ let sync='ok',undo=null,toastTm=null;
 let sel='',tab='uebersicht',edit=false,selTh=null,noteTh='sonst';
 let addDay='',sesEdit='';
 let selJ='',selK='',av='heute',routed=false;
+let asS=false,zur=null;         /* Schüleransicht im Masterboard an? · wo Kevin vorher war */
 const openD=new Set();          /* aufgeklappte Bereiche */
 const jDrafts={};
 const drafts={},taskDraft={t:'',txt:'',kap:'A'},taskTo=new Set();
@@ -74,11 +75,15 @@ let skin=ls.get('cs-skin')||'catalystik';
 if(!SKINS.some(s=>s[0]===skin))skin='catalystik';
 document.documentElement.dataset.skin=skin;
 
-const ME=()=>D&&D.me||{};
+/* Schüleransicht: Der Admin sieht das Board mit den Augen vom Test-Schüler (Status „test“). Gespeichert wird weiter mit seinem eigenen Login. */
+const testP=()=>D&&D.me&&D.me.role==='admin'&&D.people.find(p=>p.status==='test')||null;
+const viewP=()=>asS?testP():null;
+const ME=()=>{const v=viewP();return v?{id:v.id,name:v.name,sym:v.sym,role:'reagenz'}:D&&D.me||{}};
 const isAdmin=()=>ME().role==='admin';
-const people=()=>D?D.people:[];
+const people=()=>{const v=viewP();return v?[v]:D?D.people:[]};
 const P=id=>people().find(p=>p.id===id);
 const act=()=>people().filter(p=>p.status==='aktiv');
+const actT=()=>act().concat(people().filter(p=>p.status==='test'));   /* aktive und der Test-Schüler */
 const col=p=>COLORS[(((+p.color||0)%10)+10)%10];
 const chName=k=>(CH.find(c=>c[0]===k)||['',''])[1];
 const kLabel=k=>k==='P'?'Eigenes Projekt':k==='A'?'Aufgabe von Kevin':'Kap. '+k;
@@ -97,15 +102,17 @@ function norm(p){
  p.status=p.status||'aktiv';p.name=String(p.name??p.id);p.sym=String(p.sym??'');
  return p;
 }
-function fixSel(){if(P(sel))return;const h=hashId().split('/')[0];sel=P(h)?h:((act()[0]||people()[0]||{}).id||'')}
+function fixSel(){if(viewP()||P(sel))return;const h=hashId().split('/')[0];sel=P(h)?h:((act()[0]||people()[0]||{}).id||'')}
 /* Adresse und Zurück-Taste: jede Seite hat ihren eigenen Anker */
 function setHash(){
- const r=ME().role,h=r==='admin'?(av==='person'?sel+(tab==='uebersicht'?'':'/'+tab):av==='heute'?'':av):r==='reagenz'?(tab==='uebersicht'?'':tab):sel;
+ const r=ME().role,h=viewP()?'ansicht'+(tab==='uebersicht'?'':'/'+tab):r==='admin'?(av==='person'?sel+(tab==='uebersicht'?'':'/'+tab):av==='heute'?'':av):r==='reagenz'?(tab==='uebersicht'?'':tab):sel;
  if(h===hashId())return;
  try{history.pushState(null,'',location.pathname+location.search+(h?'#'+h.split('/').map(encodeURIComponent).join('/'):''))}catch(x){}
 }
 function applyHash(){
- if(!D)return;const [h,sub]=hashId().split('/'),r=ME().role;
+ if(!D)return;const [h,sub]=hashId().split('/');
+ asS=h==='ansicht'&&!!testP();if(asS){tab=STABS.some(x=>x[0]===sub)?sub:'uebersicht';return}
+ const r=ME().role;
  if(r==='admin'){if(P(h)){tab=ATABS.some(x=>x[0]===sub)?sub:'uebersicht';sel=h;av='person'}else av=AVS.includes(h)?h:'heute'}
  else if(r==='reagenz')tab=STABS.some(x=>x[0]===h)?h:'uebersicht';
  else if(P(h))sel=h;
@@ -200,7 +207,7 @@ function setData(r){
  ls.set('cs-cache',JSON.stringify(D));
 }
 function logout(expired){
- token='';ls.del('cs-t');ls.del('cs-cache');D=null;av='heute';tab='uebersicht';selK='';selJ='';routed=false;try{history.replaceState(null,'',location.pathname+location.search)}catch(x){}
+ token='';ls.del('cs-t');ls.del('cs-cache');D=null;asS=false;zur=null;av='heute';tab='uebersicht';selK='';selJ='';routed=false;try{history.replaceState(null,'',location.pathname+location.search)}catch(x){}
  queue.length=0;closeSheet();
  loginErr=expired?'Bitte melde dich neu an.':'';
  render();loadUsers();
@@ -331,8 +338,9 @@ const NAVS={reagenz:[['uebersicht','Heute',I.home],['kapitel','Kapitel',I.flask]
  admin:[['heute','Überblick',I.home],['leute','Schüler',I.user],['kalender','Kalender',I.cal],['aufgaben','Aufgaben',I.book]]};
 function topbar(){
  const me=ME(),r=me.role,N=NAVS[r]||[],cur=r==='admin'?(av==='person'?'leute':av):tab,n=r==='admin'?allAlerts().length:0,p=P(me.id);
- return `<header class="top"><button class="brand" data-a="nav" data-id="${N.length?N[0][0]:''}" aria-label="Zur Startseite"><span class="bm" aria-hidden="true">Cs</span><span>Catalystik<br>Synthesis</span></button>
+ return `<header class="top${testP()?' hasvsw':''}"><button class="brand" data-a="nav" data-id="${N.length?N[0][0]:''}" aria-label="Zur Startseite"><span class="bm" aria-hidden="true">Cs</span><span>Catalystik<br>Synthesis</span></button>
  ${N.length?`<nav class="nav" aria-label="Seiten">${N.map(([id,name,ic])=>`<button class="${cur===id?'on':''}" data-a="nav" data-id="${id}"${cur===id?' aria-current="page"':''}>${ic}<span>${esc(name)}</span>${id==='heute'&&n?`<span class="bdg" title="Neue Posts von Schülern">${n}</span>`:''}</button>`).join('')}</nav>`:''}
+ ${testP()?`<div class="vsw" role="group" aria-label="Ansicht wechseln"><button class="${asS?'':'on'}" data-a="ansicht" data-v="" aria-pressed="${!asS}" title="Dein Masterboard">Master</button><button class="${asS?'on':''}" data-a="ansicht" data-v="1" aria-pressed="${asS}" aria-label="Schüleransicht" title="Das sieht ein Schüler">Schüler<span>ansicht</span></button></div>`:''}
  <button class="tb ${sync}" id="sync" data-a="retry" title="Speicherstand"><i></i><span>${SYNC[sync]}</span></button>
  <button class="mebtn" data-a="acctOpen" aria-label="Konto und Einstellungen">${symT(me.sym||(p&&p.sym)||String(me.name||'').slice(0,2),p?col(p):'var(--cy)')}<span class="lbl">${esc(me.name||'')}</span></button></header>
  ${sync==='off'?'<div class="note">Der Speicher ist gerade nicht erreichbar. Du siehst den zuletzt geladenen Stand. Tippe oben auf „Offline“, um es nochmal zu versuchen.</div>':''}`;
@@ -523,12 +531,13 @@ function viewLogin(){
  <div class="plg">${GRP.map(([g,n])=>`<span class="g-${g}"><i></i>${n}</span>`).join('')}</div></section>
  <p class="ver">Catalystik Synthesis ${VER}</p></div>`;
 }
-/* Login als Periodensystem. Ruhende Leute (wartet, pausiert, raus) bleiben versteckt, bis Kevin sie aktiv stellt. */
+/* Login als Periodensystem. Ruhende Leute (wartet, pausiert, raus) bleiben versteckt, bis Kevin sie aktiv stellt.
+   Der Test-Schüler steht nie hier, Kevin öffnet ihn im Masterboard über „Schüleransicht“. */
 function ptable(us){
- const R=u=>u.role==='admin'?'ad':u.role==='mentor'?'me':u.status==='test'?'te':(!u.status||u.status==='aktiv')?'re':'';
+ const R=u=>u.role==='admin'?'ad':u.role==='mentor'?'me':(!u.status||u.status==='aktiv')?'re':'';
  let z=0;
  const grp=(k,title,sub)=>{const l=us.filter(u=>R(u)===k);return l.length?`<div class="pg c-${k} g-${k}" style="--n:${l.length}"><div class="pgh c-${k}"><h2>${title}</h2>${sub?`<span>${sub}</span>`:''}</div>${l.map(u=>`<button class="el c-${k}" data-a="lsel" data-id="${esc(u.id)}" aria-label="${esc(u.name)} anmelden"><span class="z">${++z}</span>${k==='me'&&u.kap?`<span class="rl">Kap. ${esc(u.kap)}</span>`:''}<span class="sy${x3(u.sym||'')}">${esc(u.sym||u.name.slice(0,2))}</span><span class="nm">${esc(u.name)}</span></button>`).join('')}</div>`:''};
- return `<div class="pt">${grp('re','Reagenzien','Schüler im Mentoring')}${grp('me','Mentoren')}${grp('ad','Leitung')}${grp('te','Test')}<p class="pgn">Dein Passwort bekommst du von Kevin. Danach bleibst du auf diesem Gerät angemeldet.</p></div>`;
+ return `<div class="pt">${grp('re','Reagenzien','Schüler im Mentoring')}${grp('me','Mentoren')}${grp('ad','Leitung')}<p class="pgn">Dein Passwort bekommst du von Kevin. Danach bleibst du auf diesem Gerät angemeldet.</p></div>`;
 }
 
 function loginSheet(u,err,busy){
@@ -757,7 +766,7 @@ function viewAdmin(){
 }
 /* Ein Kapitel für alle freischalten oder sperren */
 function kapSheet(k){
- const A=act(),zu=A.filter(p=>(p.kap[k]||'gesperrt')==='gesperrt');
+ const A=actT(),zu=A.filter(p=>(p.kap[k]||'gesperrt')==='gesperrt');
  sheet(`<h2>${esc(chName(k))}<button class="btn g s" data-a="sheetClose">Schließen</button></h2><p class="empty">Kapitel ${esc(k)}. Haken heißt: freigeschaltet.</p>
  ${zu.length?`<button class="btn p mt" data-a="kapalle" data-k="${esc(k)}">Für alle freischalten</button>`:''}
  <div class="mt">${A.map(p=>{const on=(p.kap[k]||'gesperrt')!=='gesperrt';return `<button class="step ${on?'ok':''}" data-a="kap" data-sheet="1" data-pid="${esc(p.id)}" data-k="${esc(k)}" role="checkbox" aria-checked="${on}"><span class="bx">${on?'✓':''}</span><span class="t">${esc(p.name)}</span></button>`}).join('')}</div>`);
@@ -802,14 +811,14 @@ function closeSheet(){sheetEl.classList.remove('on');sheetEl.innerHTML=''}
 function applySkin(){document.documentElement.dataset.skin=skin;ls.set('cs-skin',skin)}
 function skinSheet(){sheet(`<h2>Skin wählen<button class="btn g s" data-a="sheetClose">Schließen</button></h2>${SKINS.map(([id,name,desc,pv])=>`<button class="skin${skin===id?' on':''}" data-a="skin" data-id="${id}"><span class="pv">${pv.map(c=>`<i style="background:${c}"></i>`).join('')}</span><span>${esc(name)}<small>${esc(desc)}</small></span></button>`).join('')}<p class="hint">${D?'Der Skin gilt auf allen deinen Geräten.':'Gilt auf diesem Gerät.'}</p>`)}
 function acctSheet(){
- const me=ME(),adm=me.role==='admin',sk=SKINS.find(s=>s[0]===skin)||SKINS[0];
+ const me=ME(),adm=me.role==='admin',alsS=!!viewP(),sk=SKINS.find(s=>s[0]===skin)||SKINS[0];
  sheet(`<h2>${esc(me.name)}<button class="btn g s" data-a="sheetClose">Schließen</button></h2>
  <button class="skin" data-a="skinOpen"><span class="pv">${sk[3].map(c=>`<i style="background:${c}"></i>`).join('')}</span><span>Skin ändern<small>Gerade: ${esc(sk[1])}</small></span></button>
  ${adm?`<button class="skin" data-a="usersOpen"><span>Zugänge<small>Passwörter, Mentoren und Ränge</small></span></button><button class="skin" data-a="claudeOpen"><span>Für Claude<small>Fertige Aufträge zum Kopieren</small></span></button>`:''}
- <details class="more"><summary>Passwort ändern</summary><form data-form="mypw"><input type="text" name="username" value="${esc(me.id)}" autocomplete="username" hidden>
+ <details class="more"><summary>Passwort ändern</summary>${alsS?'<p class="hint">Hier ändert ein Schüler sein Passwort. In der Schüleransicht ist das aus. Deins änderst du im Masterboard.</p>':`<form data-form="mypw"><input type="text" name="username" value="${esc(me.id)}" autocomplete="username" hidden>
  <div class="prof"><label>Altes Passwort<input type="password" name="old" autocomplete="current-password" required></label><label>Neues Passwort<input type="password" name="pw" autocomplete="new-password" minlength="4" required></label><label>Neues Passwort nochmal<input type="password" name="pw2" autocomplete="new-password" minlength="4" required></label></div>
- <button class="btn mt">Passwort speichern</button></form></details>
- <div class="mt"><button class="btn g" data-a="logout">Abmelden</button></div>`);
+ <button class="btn mt">Passwort speichern</button></form>`}</details>
+ <div class="mt">${alsS?'<button class="btn" data-a="ansicht" data-v="">Zurück zum Masterboard</button>':'<button class="btn g" data-a="logout">Abmelden</button>'}</div>`);
 }
 function pwSheet(name,pw){
  const link=C.URL||location.origin+location.pathname;
@@ -887,10 +896,14 @@ document.addEventListener('click',e=>{
   case 'copy':copyText(JOBS[t.dataset.job]());return;
   case 'copyPw':{const ta=document.getElementById('pwtxt');if(ta)copyText(ta.value);return}
   case 'nav':{if(!D)return;const id=t.dataset.id;edit=false;addDay='';sesEdit='';calS.me.p='';selJ='';selK='';if(isAdmin())av=AVS.includes(id)?id:'heute';else if(ME().role==='reagenz')tab=id;setHash();render();scrollTo(0,0);return}
+  case 'ansicht':{
+   const an=!!t.dataset.v;closeSheet();if(an===!!viewP()||!testP())return;
+   if(an){zur={av,sel,tab};asS=true;tab='uebersicht'}else{asS=false;const z=zur||{av:'heute',sel,tab:'uebersicht'};av=z.av;sel=z.sel;tab=z.tab;zur=null;fixSel()}
+   edit=false;addDay='';sesEdit='';selJ='';selK='';selTh=null;calS.me={m:monthOf(today()),s:today(),p:''};setHash();render();scrollTo(0,0);return}
   case 'plan':tab='kalender';calS.me={m:monthOf(today()),s:today(),p:today()};addDay=today();sesEdit='';setHash();render();scrollTo(0,0);return;
   case 'chap':{const k=t.dataset.k,pid=t.dataset.pid,top=isAdmin()?av!=='person'||tab!=='kapitel':tab!=='kapitel';selK=EL[k]?k:'';if(isAdmin()){if(sel!==pid)selTh=null;sel=pid;av='person'}edit=false;tab='kapitel';setHash();render();if(top)scrollTo(0,0);return}
   case 'kapall':kapSheet(t.dataset.k);return;
-  case 'kapalle':{const k=t.dataset.k,L=act().filter(q=>(q.kap[k]||'gesperrt')==='gesperrt');if(!L.length)return;closeSheet();send(L.map(q=>({o:'kap',pid:q.id,k,v:'frei'})),{local:()=>L.forEach(q=>{q.kap[k]='frei'}),label:chName(k)+' ist jetzt für alle frei.',undo:{ops:L.map(q=>({o:'kap',pid:q.id,k,v:'gesperrt'})),local:()=>L.forEach(q=>{const x=P(q.id);if(x)x.kap[k]='gesperrt'})}});return}
+  case 'kapalle':{const k=t.dataset.k,L=actT().filter(q=>(q.kap[k]||'gesperrt')==='gesperrt');if(!L.length)return;closeSheet();send(L.map(q=>({o:'kap',pid:q.id,k,v:'frei'})),{local:()=>L.forEach(q=>{q.kap[k]='frei'}),label:chName(k)+' ist jetzt für alle frei.',undo:{ops:L.map(q=>({o:'kap',pid:q.id,k,v:'gesperrt'})),local:()=>L.forEach(q=>{const x=P(q.id);if(x)x.kap[k]='gesperrt'})}});return}
   case 'tab':tab=t.dataset.tab;edit=false;addDay='';sesEdit='';calS.me.p='';selK='';setHash();render();return;
   case 'sel':{
    const adm=isAdmin(),was=adm&&av==='person';sel=t.dataset.id;edit=false;selTh=null;selJ='';addDay='';sesEdit='';calS.me.p='';

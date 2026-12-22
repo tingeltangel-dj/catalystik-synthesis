@@ -64,6 +64,15 @@ h3{font-size:16px;line-height:1.25}
 .mebtn{display:flex;align-items:center;gap:10px;background:none;border:1px solid var(--line);border-radius:9px;min-height:44px;padding:0 14px 0 5px;font-weight:600;font-size:15px;color:var(--tx)}
 .mebtn .lbl{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mebtn:hover{border-color:var(--br)}
+/* Umschalter Master / Schüleransicht (nur im Masterboard) */
+.vsw{display:flex;flex:none;gap:2px;padding:3px;border-radius:10px;background:var(--item);border:1px solid var(--line)}
+.vsw button{border:0;border-radius:7px;background:none;min-height:36px;padding:0 12px;font-size:14px;font-weight:650;color:var(--mu2);white-space:nowrap}
+.vsw button:hover{color:var(--tx)}
+.vsw button.on{background:var(--tx);color:var(--bg)}
+@media(max-width:1180px){.top.hasvsw .brand>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media(max-width:900px) and (min-width:761px){.vsw button span{display:none}}
+@media(max-width:760px){.vsw{margin-right:auto}.vsw button{min-height:38px}.top.hasvsw .brand{margin-right:8px}}
+@media(max-width:359px){.vsw button span{display:none}}
 .sym{--c:var(--cy);display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:6px;border:1.5px solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--panel));color:color-mix(in srgb,var(--c) var(--cw),var(--tx));font-family:var(--disp);font-stretch:110%;font-weight:800;font-size:14.5px;letter-spacing:-.02em}
 .sym.x3{font-size:11px}.sym.l.x3{font-size:25px}.sym.m.x3{font-size:16px}.el .sy.x3{font-size:24cqw}
 .sym.l{width:84px;height:84px;font-size:36px;border-radius:10px;border-width:2px}
@@ -365,9 +374,9 @@ button.mc:hover{border-color:var(--tx)}
 .skin .chip{margin-left:auto}
 
 /* ---------- Anmeldung: Periodensystem ---------- */
-:root{--p-ad:#ff5fa2;--p-me:#ffad4d;--p-re:#2fd8e6;--p-te:#a08cff}
-:root[data-skin=psychemist]{--p-ad:#c8326f;--p-me:#a35608;--p-re:#176f88;--p-te:#6a4fd0}
-.c-ad{--c:var(--p-ad)}.c-me{--c:var(--p-me)}.c-re{--c:var(--p-re)}.c-te{--c:var(--p-te)}
+:root{--p-ad:#ff5fa2;--p-me:#ffad4d;--p-re:#2fd8e6}
+:root[data-skin=psychemist]{--p-ad:#c8326f;--p-me:#a35608;--p-re:#176f88}
+.c-ad{--c:var(--p-ad)}.c-me{--c:var(--p-me)}.c-re{--c:var(--p-re)}
 .pt{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:30px 14px}
 .pg{grid-column:span min(var(--n),6);display:grid;grid-template-columns:subgrid;gap:12px 14px;align-content:start}
 .pg.g-re{grid-column:1/-1}
