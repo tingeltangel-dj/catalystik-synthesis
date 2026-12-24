@@ -1,7 +1,7 @@
 /* Catalystik Synthesis – Board · App (Schüler, Mentoren, Masterboard) */
 (()=>{
 'use strict';
-const VER='1.6';
+const VER='1.7';
 const C=window.CS_CFG||{};
 const GUILD='1575605635322744907';
 const CH=[['0','Willkommen'],['1','Mindset'],['2','Pre-Modul'],['3.1','Kick & Bass'],['3.2','Drums'],['3.3','Leads'],['3.4','Rhythmik'],['3.5','One-Shots & Ear Candy'],['4','Arrangement'],['5','Mixing'],['6','Mastering'],['7','Zusatz'],['8','Mirrorworld'],['9','Versatile']];
@@ -63,6 +63,7 @@ const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 let token=ls.get('cs-t')||'';
 let D=null;                       /* Daten vom Server */
 let loginUsers=null,loginErr='';
+let neu=false,neuErr='',neuBusy=false;   /* mit Startpasswort eingeloggt: erst eigenes Passwort setzen */
 let sync='ok',undo=null,toastTm=null;
 let sel='',tab='uebersicht',edit=false,selTh=null,noteTh='sonst';
 let addDay='',sesEdit='';
@@ -207,7 +208,7 @@ function setData(r){
  ls.set('cs-cache',JSON.stringify(D));
 }
 function logout(expired){
- token='';ls.del('cs-t');ls.del('cs-cache');D=null;asS=false;zur=null;av='heute';tab='uebersicht';selK='';selJ='';routed=false;try{history.replaceState(null,'',location.pathname+location.search)}catch(x){}
+ token='';neu=false;neuErr='';ls.del('cs-t');ls.del('cs-cache');D=null;asS=false;zur=null;av='heute';tab='uebersicht';selK='';selJ='';routed=false;try{history.replaceState(null,'',location.pathname+location.search)}catch(x){}
  queue.length=0;closeSheet();
  loginErr=expired?'Bitte melde dich neu an.':'';
  render();loadUsers();
@@ -221,6 +222,7 @@ async function boot(){
  try{setData(await api('boot'));setSync('ok');render()}
  catch(e){
   if(e.code==='login'){logout(true);return}
+  if(e.code==='neu'){ls.del('cs-cache');D=null;neu=true;setSync('ok');render();return}
   setSync('off');
   if(!D){const c=ls.get('cs-cache');if(c){try{setData(JSON.parse(c))}catch(x){}}}
   render();toast(e.message);
@@ -627,8 +629,21 @@ function loginSheet(u,err,busy){
  <label>Passwort<input type="password" name="pw" autocomplete="current-password" required ${busy?'disabled':''}></label>
  ${err?`<p class="hint" style="color:var(--red)">${esc(err)}</p>`:''}
  <button class="btn mt" ${busy?'disabled':''}>${busy?'Prüft …':'Einloggen'}</button></form>
- <p class="hint">Passwort vergessen? Sag Kevin Bescheid, er setzt dir ein neues.</p>`);
+ <p class="hint">Passwort vergessen? Sag Kevin Bescheid, er setzt es zurück.</p>`);
  const f=sheetEl.querySelector('input[name=pw]');if(f&&!busy)setTimeout(()=>f.focus(),60);
+}
+
+/* Erstes Einloggen mit Startpasswort (oder nach dem Zurücksetzen): eigenes Passwort aussuchen */
+function viewNeu(){
+ return `<div class="main nonav"><header class="top"><span class="brand"><span class="bm" aria-hidden="true">Cs</span><span>Catalystik<br>Synthesis</span></span>
+ <button class="tb" data-a="skinOpen">${I.pal}<span>Skin</span></button></header>
+ <div class="head"><div class="hx"><h1>Such dir dein eigenes Passwort aus</h1><p>Das Startpasswort war nur für den ersten Login. Ab jetzt gilt deins.</p></div></div>
+ <div class="card mt"><form data-form="neupw"><input type="text" name="username" value="${esc(token.split('.')[0])}" autocomplete="username" hidden>
+ <div class="prof"><label>Dein neues Passwort<input type="password" name="pw" autocomplete="new-password" minlength="4" required ${neuBusy?'disabled':''}></label><label>Nochmal dasselbe<input type="password" name="pw2" autocomplete="new-password" minlength="4" required ${neuBusy?'disabled':''}></label></div>
+ ${neuErr?`<p class="hint" style="color:var(--red)" role="alert">${esc(neuErr)}</p>`:''}
+ <div class="row mt"><button class="btn p" ${neuBusy?'disabled':''}>${neuBusy?'Speichert …':'Speichern und los'}</button><button type="button" class="btn g" data-a="logout">Abmelden</button></div></form>
+ <p class="hint">Mindestens 4 Zeichen. Du kannst es später unter „Konto“ jederzeit ändern.</p></div>
+ <p class="ver">Catalystik Synthesis ${VER}</p></div>`;
 }
 
 /* ---------- Ansicht: Schüler ---------- */
@@ -821,12 +836,13 @@ function tabProfil(p){
  <div class="prof">${f('ort','Woher')}${f('seit','Produziert seit')}${f('daw','DAW')}${f('plugins','Lieblings-Synths / Plugins')}${f('stil','Psy-Stil')}${f('vorbilder','Vorbilder')}${f('ziel','Ziel im Mentoring',1)}${f('links','Links (eine pro Zeile)',1)}</div>
  <div class="row mt"><button class="btn" data-a="edit">Fertig</button><button class="btn g" data-a="delp" data-pid="${esc(p.id)}">${esc(p.name)} entfernen</button></div></div>`;
 }
+const pwTxt=u=>!u.hasPw?'noch kein Passwort':u.off?'ausgeschaltet':u.neu?'Startpasswort, noch kein eigenes':'aktiv, eigenes Passwort';
 function tabLogin(p){
  const u=userOf(p.id)||{};
  return `<div class="card mt"><h2>Login von ${esc(p.name)}</h2>
- <dl><div><dt>Rang</dt><dd>${esc(ROLE_N[u.role]||'Reagenz')}</dd></div><div><dt>Login</dt><dd>${u.hasPw?(u.off?'ausgeschaltet':'aktiv'):'noch kein Passwort'}</dd></div><div><dt>Zuletzt aktiv</dt><dd>${esc(seenTxt(u.seen))}</dd></div></dl>
- <div class="row mt"><button class="btn" data-a="pwnew" data-uid="${esc(p.id)}" data-has="${u.hasPw?1:''}">${u.hasPw?'Neues Startpasswort':'Startpasswort erzeugen'}</button>${u.hasPw?`<button class="btn g" data-a="loginTog" data-uid="${esc(p.id)}" data-v="${u.off?1:0}">${u.off?'Login einschalten':'Login ausschalten'}</button>`:''}</div>
- <p class="hint">Das Passwort siehst du nur einmal. Schick es ${esc(p.name)} selbst, zum Beispiel als Discord-Nachricht. Unter „Konto“ kann ${esc(p.name)} es danach ändern.</p></div>`;
+ <dl><div><dt>Rang</dt><dd>${esc(ROLE_N[u.role]||'Reagenz')}</dd></div><div><dt>Login</dt><dd>${pwTxt(u)}</dd></div><div><dt>Zuletzt aktiv</dt><dd>${esc(seenTxt(u.seen))}</dd></div></dl>
+ <div class="row mt"><button class="btn" data-a="pwnew" data-uid="${esc(p.id)}" data-has="${u.hasPw?1:''}">${u.hasPw?'Passwort zurücksetzen':'Startpasswort erzeugen'}</button>${u.hasPw?`<button class="btn g" data-a="loginTog" data-uid="${esc(p.id)}" data-v="${u.off?1:0}">${u.off?'Login einschalten':'Login ausschalten'}</button>`:''}</div>
+ <p class="hint">Zurücksetzen macht ein neues Startpasswort: Name aus Discord plus zwei zufällige Ziffern. Du siehst es nur einmal, schick es ${esc(p.name)} selbst. Beim nächsten Einloggen muss ${esc(p.name)} sich dann ein eigenes aussuchen.</p></div>`;
 }
 const ATABS=[['uebersicht','Übersicht'],['kapitel','Kapitel'],['kalender','Kalender'],['rueckblick','Rückblick'],['notizen','Notizen'],['profil','Profil & Login']];
 function person(p){
@@ -856,7 +872,7 @@ function kapSheet(k){
 
 /* ---------- Rendern ---------- */
 function view(){
- if(!D)return !token?viewLogin():sync==='off'?`<div class="main nonav"><div class="head"><div class="hx"><h1>Keine Verbindung</h1><p>Der Speicher ist gerade nicht erreichbar. Prüf dein Internet und versuch es nochmal.</p></div></div><button class="btn p" data-a="retry">Nochmal versuchen</button></div>`:'<div class="main"><p class="load">Lädt …</p></div>';
+ if(!D)return !token?viewLogin():neu?viewNeu():sync==='off'?`<div class="main nonav"><div class="head"><div class="hx"><h1>Keine Verbindung</h1><p>Der Speicher ist gerade nicht erreichbar. Prüf dein Internet und versuch es nochmal.</p></div></div><button class="btn p" data-a="retry">Nochmal versuchen</button></div>`:'<div class="main"><p class="load">Lädt …</p></div>';
  const r=ME().role;
  return r==='admin'?viewAdmin():r==='mentor'?viewMentor():viewReagenz();
 }
@@ -896,7 +912,7 @@ function acctSheet(){
  const me=ME(),adm=me.role==='admin',alsS=!!viewP(),sk=SKINS.find(s=>s[0]===skin)||SKINS[0];
  sheet(`<h2>${esc(me.name)}<button class="btn g s" data-a="sheetClose">Schließen</button></h2>
  <button class="skin" data-a="skinOpen"><span class="pv">${sk[3].map(c=>`<i style="background:${c}"></i>`).join('')}</span><span>Skin ändern<small>Gerade: ${esc(sk[1])}</small></span></button>
- ${adm?`<button class="skin" data-a="usersOpen"><span>Zugänge<small>Passwörter, Mentoren und Ränge</small></span></button><button class="skin" data-a="claudeOpen"><span>Für Claude<small>Fertige Aufträge zum Kopieren</small></span></button>`:''}
+ ${adm?`<button class="skin" data-a="usersOpen"><span>Zugänge<small>Passwörter zurücksetzen, Mentoren und Ränge</small></span></button><button class="skin" data-a="claudeOpen"><span>Für Claude<small>Fertige Aufträge zum Kopieren</small></span></button>`:''}
  <details class="more"><summary>Passwort ändern</summary>${alsS?'<p class="hint">Hier ändert ein Schüler sein Passwort. In der Schüleransicht ist das aus. Deins änderst du im Masterboard.</p>':`<form data-form="mypw"><input type="text" name="username" value="${esc(me.id)}" autocomplete="username" hidden>
  <div class="prof"><label>Altes Passwort<input type="password" name="old" autocomplete="current-password" required></label><label>Neues Passwort<input type="password" name="pw" autocomplete="new-password" minlength="4" required></label><label>Neues Passwort nochmal<input type="password" name="pw2" autocomplete="new-password" minlength="4" required></label></div>
  <button class="btn mt">Passwort speichern</button></form>`}</details>
@@ -906,16 +922,16 @@ function pwSheet(name,pw){
  const link=C.URL||location.origin+location.pathname;
  sheet(`<h2>Startpasswort für ${esc(name)}<button class="btn g s" data-a="sheetClose">Schließen</button></h2>
  <p class="hint" style="margin-top:0">Du siehst es nur jetzt. Kopier den Text und schick ihn ${esc(name)} selbst.</p>
- <textarea readonly id="pwtxt" style="height:120px">Hi ${esc(name)}! Dein Catalystik-Board: ${esc(link)}\nTipp auf deinen Namen, Passwort: ${esc(pw)}\nUnter „Konto“ kannst du es ändern.</textarea>
+ <textarea readonly id="pwtxt" style="height:120px">Hi ${esc(name)}! Dein Catalystik-Board: ${esc(link)}\nTipp auf deinen Namen, Passwort: ${esc(pw)}\nDanach suchst du dir direkt dein eigenes Passwort aus.</textarea>
  <button class="btn mt" data-a="copyPw">Text kopieren</button><div id="copyOut"></div>`);
 }
 function usersSheet(){
  const us=(D.users||[]).slice().sort((a,b)=>(a.role===b.role?0:a.role==='admin'?-1:b.role==='admin'?1:a.role==='mentor'?-1:b.role==='mentor'?1:0)||String(nameOf(a)).localeCompare(nameOf(b)));
  sheet(`<h2>Zugänge<button class="btn g s" data-a="sheetClose">Schließen</button></h2>
  <p class="hint" style="margin-top:0">Admin darf alles. Mentor sieht und bewertet nur sein Kapitel. Schüler sehen nur ihre eigene Seite.</p>
- <ul class="list">${us.map(u=>`<li><span class="txt"><b>${esc(nameOf(u))}</b><small class="lsm">${esc(ROLE_N[u.role]||'')}${u.kap?' · Kap. '+esc(u.kap):''} · ${u.hasPw?(u.off?'Login aus':'Login aktiv'):'kein Passwort'} · aktiv ${esc(seenTxt(u.seen))}</small></span>
+ <ul class="list">${us.map(u=>`<li><span class="txt"><b>${esc(nameOf(u))}</b><small class="lsm">${esc(ROLE_N[u.role]||'')}${u.kap?' · Kap. '+esc(u.kap):''} · ${u.off&&u.hasPw?'Login aus':pwTxt(u)} · zuletzt da: ${esc(seenTxt(u.seen))}</small></span>
   ${u.role==='mentor'?`<select data-a2="mkap" data-uid="${esc(u.id)}" aria-label="Kapitel">${CH.map(([k,n])=>`<option value="${esc(k)}"${u.kap===k?' selected':''}>Kap. ${esc(k)}</option>`).join('')}</select>`:''}
-  <button class="btn g s" data-a="pwnew" data-uid="${esc(u.id)}" data-has="${u.hasPw?1:''}">${u.hasPw?'Neues Passwort':'Passwort erzeugen'}</button>
+  <button class="btn g s" data-a="pwnew" data-uid="${esc(u.id)}" data-has="${u.hasPw?1:''}">${u.hasPw?'Passwort zurücksetzen':'Passwort erzeugen'}</button>
   ${u.role!=='reagenz'&&u.id!==ME().id?`<button class="btn g s" data-a="udel" data-uid="${esc(u.id)}">Löschen</button>`:''}</li>`).join('')}</ul>
  <div class="sec">Mentor oder Admin dazu</div>
  <form data-form="uadd" class="row"><label>Name<input name="n" placeholder="z. B. Mirror World"></label><label style="flex:0 1 90px">Kürzel<input name="s" maxlength="3" placeholder="Mw"></label><label style="flex:0 1 130px">Rang<select name="role"><option value="mentor">Mentor</option><option value="admin">Admin</option></select></label><label style="flex:0 1 130px">Kapitel<select name="kap">${CH.map(([k])=>`<option value="${esc(k)}"${k==='8'?' selected':''}>Kap. ${esc(k)}</option>`).join('')}</select></label><button class="btn">Anlegen</button></form>`);
@@ -1054,6 +1070,15 @@ document.addEventListener('submit',async e=>{
   loginSheet(u,'',true);
   try{const r=await api('login',{id:u.id,pw});token=r.t;ls.set('cs-t',token);closeSheet();loginErr='';tab='uebersicht';D=null;render();await boot()}
   catch(x){loginSheet(u,x.message)}
+  return;
+ }
+ if(kind==='neupw'){
+  if(neuBusy)return;
+  const pw=fm.elements.pw.value;
+  if(pw!==fm.elements.pw2.value){neuErr='Die zwei Passwörter sind nicht gleich.';render();return}
+  neuBusy=true;neuErr='';render();
+  try{const r=await api('neupw',{pw});token=r.t;ls.set('cs-t',token);neu=false;neuBusy=false;tab='uebersicht';render();await boot();if(D)toast('Passwort gespeichert. Willkommen!')}
+  catch(x){neuBusy=false;if(x.code==='login'){logout(true);return}neuErr=x.message;render()}
   return;
  }
  if(kind==='mypw'){
