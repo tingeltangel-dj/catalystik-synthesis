@@ -446,6 +446,16 @@ button.mc:hover{border-color:var(--tx)}
 .c5dots i{width:7px;height:7px;border-radius:2px;background:var(--c)}
 .c5dots i.nein{background:none;box-shadow:inset 0 0 0 1.5px var(--c)}
 .c5add{width:100%;margin-top:14px}
+/* Kevins Tage: Streifen unten im Tag, Zeile rechts, Legende */
+.kv-f{--k:var(--yel)}.kv-s{--k:#6f9dff}.kv-t{--k:var(--yel)}.kv-w{--k:var(--ok)}.kv-u{--k:var(--ok)}.kv-x{--k:var(--red)}.kv-a{--k:var(--cy2)}
+.c5d .kv{margin:auto -7px -6px;padding:2px 7px;font-size:12px;font-weight:650;line-height:1.35;text-align:left;border-top:2px solid var(--k);background:color-mix(in srgb,var(--k) 13%,transparent);color:color-mix(in srgb,var(--k) 45%,var(--tx));white-space:nowrap;overflow:hidden}
+.c5d .kv-w{border-top-style:dotted;background:none}
+.c5d .kv-a,.c5d .kv-x{background:color-mix(in srgb,var(--k) 34%,transparent);color:var(--tx)}
+.kvd{display:flex;flex-direction:column;margin:0 0 14px;padding:9px 13px;border-radius:9px;border:1px solid color-mix(in srgb,var(--k) 45%,var(--line));background:color-mix(in srgb,var(--k) 12%,var(--item));font-size:14.5px}
+.kvd b{font-size:15.5px}.kvd span{color:var(--mu2)}
+.kvl{display:flex;flex-wrap:wrap;gap:5px 16px;align-items:center;margin-top:14px;font-size:14px;color:var(--mu2)}
+.kvl b{color:var(--tx)}.kvl span{display:inline-flex;align-items:center;gap:6px}.kvl i{width:14px;height:5px;border-radius:2px;background:var(--k)}
+@media(max-width:700px){.c5d .kv{align-self:stretch;margin:auto -3px -5px;padding:1px 0;font-size:11px;text-align:center;letter-spacing:-.02em}}
 @media(max-width:900px){.c5wrap{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.c5d{min-height:52px;padding:6px 3px 5px;align-items:center}.c5ev{display:none}.c5dots{display:flex;justify-content:center}.c5d.today .n{align-self:center}.c5head b{min-width:0;flex:1;font-size:17px}.c5today{margin-left:0}}
 

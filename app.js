@@ -1,7 +1,7 @@
 /* Catalystik Synthesis – Board · App (Schüler, Mentoren, Masterboard) */
 (()=>{
 'use strict';
-const VER='1.5';
+const VER='1.6';
 const C=window.CS_CFG||{};
 const GUILD='1575605635322744907';
 const CH=[['0','Willkommen'],['1','Mindset'],['2','Pre-Modul'],['3.1','Kick & Bass'],['3.2','Drums'],['3.3','Leads'],['3.4','Rhythmik'],['3.5','One-Shots & Ear Candy'],['4','Arrangement'],['5','Mixing'],['6','Mastering'],['7','Zusatz'],['8','Mirrorworld'],['9','Versatile']];
@@ -407,6 +407,16 @@ function sesRow(pid,s){
 }
 /* Monatskalender wie im Life OS: Tag antippen = ansehen, nochmal antippen = eintragen, wischen = blättern.
    w = 'me' (Kalender einer Person) oder 'all' (Masterboard, alle zusammen) */
+/* Kevins Tage (aus seinem Life OS): Schicht, frei, Urlaub, unterwegs, Auftritt */
+const KV={f:['Früh','Frühschicht','6:00–14:30 Uhr, danach frei'],s:['Spät','Spätschicht','13–23 Uhr, vormittags frei'],t:['Tag','Tagschicht','9–17 Uhr, danach frei'],w:['Frei','Frei','keine Schicht'],u:['Urlaub','Urlaub','keine Schicht'],x:['Weg','Unterwegs','nicht verfügbar'],a:['Gig','Auftritt','unterwegs, nicht verfügbar']};
+function kvOf(d){const v=D&&D.kv;if(!v||!v.t||!v.ab)return'';const i=Math.round((parse(d)-parse(v.ab))/864e5);return i>=0&&i<v.t.length&&KV[v.t[i]]?v.t[i]:''}
+const kvWho=()=>isAdmin()?'Du':'Kevin';
+function kvDay(d){const k=kvOf(d);if(!k)return'';const z=k==='a'&&D.kv.z&&D.kv.z[d];return `<div class="kvd kv-${k}"><b>${kvWho()}: ${KV[k][1]}</b><span>${z?'ab '+esc(z)+' Uhr, ':''}${KV[k][2]}</span></div>`}
+function kvLegend(m){
+ const n=new Date(parse(m).getFullYear(),parse(m).getMonth()+1,0).getDate(),da=new Set(Array.from({length:n},(_,i)=>kvOf(m.slice(0,8)+pad(i+1))));
+ const l=Object.keys(KV).filter(k=>da.has(k));
+ return l.length?`<div class="kvl"><b>${isAdmin()?'Deine Tage':'Kevins Tage'}</b>${l.map(k=>`<span class="kv-${k}"><i></i>${KV[k][1]}${k==='f'?' 6:00–14:30':k==='s'?' 13–23 Uhr':k==='t'?' 9–17 Uhr':''}</span>`).join('')}</div>`:'';
+}
 const calS={me:{m:monthOf(today()),s:today(),p:''},all:{m:monthOf(today()),s:today(),p:''}};
 function calMove(w,n){const c=calS[w],d=parse(c.m);d.setMonth(d.getMonth()+n);c.m=iso(d);c.s=c.m===monthOf(today())?today():c.m;c.p='';addDay='';sesEdit=''}
 function calMonth(w,itemsOf,max){
@@ -414,12 +424,12 @@ function calMonth(w,itemsOf,max){
  let h=`<div class="c5head"><button class="c5nav" data-a="cm" data-w="${w}" data-n="-1" aria-label="Monat zurück">‹</button><b>${MOL[m.getMonth()]} ${m.getFullYear()}</b><button class="c5nav" data-a="cm" data-w="${w}" data-n="1" aria-label="Monat vor">›</button>${c.m!==monthOf(t)||c.s!==t?`<button class="c5today" data-a="ctoday" data-w="${w}">Heute</button>`:''}</div>
  <div class="c5grid" data-w="${w}">${['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<div class="c5wd">${x}</div>`).join('')}${'<div></div>'.repeat(first)}`;
  for(let i=1;i<=n;i++){
-  const d=c.m.slice(0,8)+pad(i),E=itemsOf(d);
-  h+=`<button class="c5d${d===t?' today':''}${d===c.s?' sel':''}${d<t?' past':''}" data-a="cday" data-w="${w}" data-d="${d}" aria-label="${i}. ${MOL[m.getMonth()]}, ${E.length} Session${E.length===1?'':'s'}"><span class="n">${i}</span>
+  const d=c.m.slice(0,8)+pad(i),E=itemsOf(d),q=kvOf(d);
+  h+=`<button class="c5d${d===t?' today':''}${d===c.s?' sel':''}${d<t?' past':''}" data-a="cday" data-w="${w}" data-d="${d}" aria-label="${i}. ${MOL[m.getMonth()]}, ${E.length} Session${E.length===1?'':'s'}${q?', '+kvWho()+': '+KV[q][1]:''}"><span class="n">${i}</span>
   <span class="c5ev">${E.slice(0,max).map(e=>`<em class="${e.st}" style="--c:${e.c}">${esc(e.t)}${e.i?' '+e.i:''}</em>`).join('')}${E.length>max?`<em class="more">+${E.length-max}</em>`:''}</span>
-  <span class="c5dots">${E.slice(0,4).map(e=>`<i class="${e.st}" style="--c:${e.c}"></i>`).join('')}</span></button>`;
+  <span class="c5dots">${E.slice(0,4).map(e=>`<i class="${e.st}" style="--c:${e.c}"></i>`).join('')}</span>${q?`<span class="kv kv-${q}">${KV[q][0]}</span>`:''}</button>`;
  }
- return h+'</div>';
+ return h+'</div>'+kvLegend(c.m);
 }
 function dayHead(d){const x=parse(d),n=Math.round((x-parse(today()))/864e5);return `<h2>${WDL[x.getDay()]}, ${x.getDate()}. ${MOL[x.getMonth()]}<span class="r">${n===0?'heute':n===1?'morgen':n===-1?'gestern':n>0?'in '+n+' Tagen':'vor '+(-n)+' Tagen'}</span></h2>`}
 function upNext(list,row){const t=today(),l=list.filter(e=>e.s.d>=t&&!e.s.st).sort((a,b)=>sesKey(a.s).localeCompare(sesKey(b.s)));return `<div class="card"><h2>Als Nächstes${l.length>5?`<span class="r">${l.length} geplant</span>`:''}</h2>${l.length?`<div class="items">${l.slice(0,5).map(row).join('')}</div>`:'<p class="empty">Noch keine Session geplant.</p>'}</div>`}
@@ -430,7 +440,7 @@ function calView(pid){
  const wk=list.some(s=>s.d>=mon&&s.d<=addDays(mon,6)&&s.von),ds=on(c.s);
  return `<div class="c5wrap"><div class="card">${calMonth('me',d=>on(d).map(s=>({t:s.von||'Session',c:k,st:s.st,i:sesIcon(s)})),2)}
  <p class="hint">Tag antippen zeigt ihn an, nochmal antippen trägt eine Session ein.</p></div>
- <div class="c5side"><div class="card">${dayHead(c.s)}
+ <div class="c5side"><div class="card">${dayHead(c.s)}${kvDay(c.s)}
  <div class="cdb">${ds.map(s=>sesRow(pid,s)).join('')||'<p class="empty">Nichts eingetragen.</p>'}</div>
  ${addDay===c.s?`<form class="sesf mt" data-form="sesadd" data-pid="${esc(pid)}" data-d="${c.s}"><input type="time" name="von" value="${esc(lastTimes(pid)[0])}" aria-label="von"><span>bis</span><input type="time" name="bis" value="${esc(lastTimes(pid)[1])}" aria-label="bis"><button class="btn s">Eintragen</button><button type="button" class="btn g s" data-a="sesOhne">Ohne Uhrzeit eintragen</button><button type="button" class="btn g s" data-a="addX">Abbrechen</button></form>`:`<button class="btn c5add" data-a="addSes" data-d="${c.s}">+ Session am ${pad(dd.getDate())}.${pad(dd.getMonth()+1)}. eintragen</button>`}</div>
  ${upNext(list.map(s=>({s})),({s})=>`<button class="item" data-a="cgo" data-w="me" data-d="${s.d}"><span class="dot" style="--c:${k}"></span><span class="t">${esc(fmt(s.d))}<small>${esc(zeit(s))}</small></span></button>`)}</div></div>
@@ -445,7 +455,7 @@ function calAllCard(){
  const ds=on(c.s),end=addDays(addDays(c.m,31).slice(0,8)+'01',-1),mo=all.filter(e=>e.s.d>=c.m&&e.s.d<=end),ja=mo.filter(e=>e.s.st==='ja').length;
  return `<div class="c5wrap"><div class="card">${calMonth('all',d=>on(d).map(({p,s})=>({t:p.name,c:col(p),st:s.st,i:sesIcon(s)})),3)}
  <p class="hint">${mo.length?ja+' von '+mo.length+' Sessions in diesem Monat gemacht.':'In diesem Monat hat noch niemand eine Session eingetragen.'} Durchgestrichen heißt ausgefallen, der Smiley zeigt, wie es lief.</p></div>
- <div class="c5side"><div class="card">${dayHead(c.s)}${ds.length?`<div class="items">${ds.map(e=>row(e)).join('')}</div>`:'<p class="empty">Nichts eingetragen.</p>'}</div>${upNext(all,e=>row(e,1))}</div></div>`;
+ <div class="c5side"><div class="card">${dayHead(c.s)}${kvDay(c.s)}${ds.length?`<div class="items">${ds.map(e=>row(e)).join('')}</div>`:'<p class="empty">Nichts eingetragen.</p>'}</div>${upNext(all,e=>row(e,1))}</div></div>`;
 }
 function lastTimes(pid){const l=calOf(pid).filter(s=>s.von);const s=l[l.length-1];return s?[s.von,s.bis]:['19:00','21:00']}
 function statsCard(pid){
@@ -630,7 +640,7 @@ function viewReagenz(){
  const H=(t,s)=>`<div class="head"><div class="hx"><h1>${t}</h1><p>${s}</p></div></div>`;
  const body=tab==='kapitel'?H('Deine Kapitel','Tipp auf ein Element, dann siehst du die Videos und Hausaufgaben dazu.')+rKapitel(p)
   :tab==='rueckblick'?H('Dein Rückblick',jrOf(p.id).length?'Das hast du geschrieben. Schau immer mal wieder rein und vergleich, wo du heute stehst.':'Hier sammeln sich deine Texte aus den Hausaufgaben.')+jView(p,'view')
-  :tab==='kalender'?H('Dein Studio-Kalender','Plan deine Sessions und hak sie danach ab. Kevin sieht mit, wann du produzierst.')+calView(p.id)+statsCard(p.id)
+  :tab==='kalender'?H('Dein Studio-Kalender','Plan deine Sessions und hak sie danach ab. Unten in jedem Tag steht, wann Kevin arbeitet, frei hat oder unterwegs ist.')+calView(p.id)+statsCard(p.id)
   :rHeute(p);
  return `<div class="main" style="--c:${col(p)}">${topbar()}${body}<p class="ver">Catalystik Synthesis ${VER}</p></div>`;
 }
