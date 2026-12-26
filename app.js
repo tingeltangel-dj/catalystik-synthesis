@@ -1,7 +1,7 @@
 /* Catalystik Synthesis – Board · App (Schüler, Mentoren, Masterboard) */
 (()=>{
 'use strict';
-const VER='1.7';
+const VER='1.8';
 const C=window.CS_CFG||{};
 const GUILD='1575605635322744907';
 const CH=[['0','Willkommen'],['1','Mindset'],['2','Pre-Modul'],['3.1','Kick & Bass'],['3.2','Drums'],['3.3','Leads'],['3.4','Rhythmik'],['3.5','One-Shots & Ear Candy'],['4','Arrangement'],['5','Mixing'],['6','Mastering'],['7','Zusatz'],['8','Mirrorworld'],['9','Versatile']];
@@ -477,8 +477,10 @@ function statsCard(pid){
 }
 
 /* ---------- Rückblick: was jemand geschrieben hat, nach Themen ---------- */
-const JT=[['warum','Warum ich Musik mache','Warum'],['j1','In 1 Jahr','1 Jahr',1],['j5','In 5 Jahren','5 Jahre',5],['j10','In 10 Jahren','10 Jahre',10],['mio','Die 1-Million-Euro-Frage','1 Million'],['sache','Lange aufgeschoben, jetzt erledigt','Aufgeschoben'],['zeiten','Meine Studiozeiten','Studiozeiten'],['handy','Meine Handyzeit','Handyzeit'],['start','So hat alles angefangen','Der Start'],['sonst','Sonstiges','Sonstiges']];
-const JG=[['ziele','Wo will ich hin?',['j1','j5','j10']],['alltag','Im Alltag',['sache','zeiten']]];
+const JT=[['start','Der Start','Der Start'],['warum','Mein Warum','Mein Warum'],['ziel','Meine Ziele (allgemein)','Ziele'],['j1','In 1 Jahr','1 Jahr',1],['j5','In 5 Jahren','5 Jahre',5],['j10','In 10 Jahren','10 Jahre',10],['mio','Die 1-Million-Euro-Frage','1 Million'],['handy','Meine Handyzeit','Handyzeit'],['sache','Lange aufgeschoben, jetzt erledigt','Aufgeschoben'],['zeiten','Meine Studiozeiten','Studiozeiten'],['stand','Wo ich stehe','Wo ich stehe'],['track','Mein Track','Mein Track'],['sonst','Sonstiges','Sonstiges']];
+const JG=[['ziele','Meine Ziele',['ziel','j1','j5','j10','mio']],['alltag','Mein Alltag',['handy','sache','zeiten']]];
+/* Die Themen, wie man sie sieht: eine Gruppe oder ein einzelnes Thema, in der Reihenfolge von JT */
+const JTH=(()=>{const L=[];JT.forEach(t=>{const g=JG.find(g=>g[2].includes(t[0]));if(!g)L.push({id:t[0],name:t[1],ids:[t[0]]});else if(!L.some(x=>x.id===g[0]))L.push({id:g[0],name:g[1],ids:g[2]})});return L})();
 const jT=id=>JT.find(t=>t[0]===id)||JT[JT.length-1];
 const jrOf=id=>(D&&D.jr&&D.jr[id])||[];
 const fmtL=s=>{const d=parse(s);return isNaN(d)?'':pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear()};
@@ -543,7 +545,7 @@ function hTrend(id){
  return `<div class="sec">Woche für Woche</div>${hBars(l.map(h=>['KW '+kw(h.von),h.avg]),mx)}<p class="hint">${Math.abs(d)<5?'Seit dem ersten Screenshot ist die Zeit fast gleich geblieben.':`Seit dem ersten Screenshot sind es ${hFmt(Math.abs(d))} am Tag ${d<0?'weniger':'mehr'}.`}</p>`;
 }
 function hView(p,mode){
- const all=jrOf(p.id).filter(e=>e.th==='handy').sort((a,b)=>b.d.localeCompare(a.d)),h=hAll(p.id)[0],ws=hWeeks(p.id);
+ const all=jrOf(p.id).filter(e=>e.th==='handy').sort((a,b)=>a.d.localeCompare(b.d)),h=hAll(p.id)[0],ws=hWeeks(p.id);
  return `<div class="card mt" style="--c:${col(p)}"><h2>Meine Handyzeit<span class="r">${h?'Letzter Screenshot: '+hSpan(h):'Noch kein Screenshot ausgewertet'}</span></h2>
  ${h?`<div class="hzt"><div class="hzb"><b>${hFmt(h.avg)}</b><span>am Tag im Schnitt</span><small>${hFmt(h.tot)} insgesamt${typeof h.vw==='number'?`, ${h.vw?Math.abs(h.vw)+' % '+(h.vw>0?'mehr':'weniger')+' als in der Woche davor':'genauso viel wie in der Woche davor'}`:''}${h.voll?'':'. Zwischenstand'}</small></div><ul class="hzf">${hFacts(h).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
  <div class="hzg">${h.days.length?`<div><div class="sec">Tag für Tag</div>${hChart(h)}</div>`:''}${h.apps.length?`<div><div class="sec">Wohin die Zeit geht</div>${hBars(h.apps.slice(0,6),h.apps[0][1],h.tot)}</div>`:''}${h.cats.length?`<div><div class="sec">Nach Bereichen</div>${hBars(h.cats,h.cats[0][1],h.tot)}</div>`:''}${hTrend(p.id)?`<div>${hTrend(p.id)}</div>`:''}</div>`:''}
@@ -557,32 +559,30 @@ function hBoard(A){
  <p class="hint">Die 7 Kästchen sind die Wochen bis zum 01.02.: voll heißt Screenshot da, halb heißt Zwischenstand, rot durchgestrichen heißt fehlt. Tipp auf jemanden für die ganze Auswertung.</p></div>`;
 }
 function jEntry(p,e,mode){
- const [ch,id]=String(e.m||'').split('/'),due=jDue(e);
- return `<article class="jr${e.a?" zwei":""}">${due?`<div class="jd${due.now?' now':''}"><b>${esc(due.txt)}</b><span>Rückblick am ${esc(fmtL(due.due))}</span></div>`:''}
- ${e.hz?`<div class="jd"><b>Screenshot ${esc(e.hz)}</b></div>`:''}${e.t?`<p class="jt">${esc(e.t)}</p>`:''}
- ${e.a?`<div class="jans"><small>Kevins Antwort</small><p>${esc(e.a)}</p></div>`:''}
- <div class="jm"><span>Geschrieben am ${esc(fmtL(e.d))}</span>${ch&&id?`<a href="https://discord.com/channels/${GUILD}/${esc(ch)}/${esc(id)}" target="_blank" rel="noopener">In Discord ansehen</a>`:''}${mode==='admin'?`<button class="btn g s" data-a="jedit" data-pid="${esc(p.id)}" data-id="${esc(e.id)}">Bearbeiten</button><button class="btn g s" data-a="jdel" data-pid="${esc(p.id)}" data-id="${esc(e.id)}">Löschen</button>`:''}</div></article>`;
+ const [ch,id]=String(e.m||'').split('/'),due=jDue(e),foot=(ch&&id?`<a href="https://discord.com/channels/${GUILD}/${esc(ch)}/${esc(id)}" target="_blank" rel="noopener">In Discord ansehen</a>`:'')+(mode==='admin'?`<button class="btn g s" data-a="jedit" data-pid="${esc(p.id)}" data-id="${esc(e.id)}">Bearbeiten</button><button class="btn g s" data-a="jdel" data-pid="${esc(p.id)}" data-id="${esc(e.id)}">Löschen</button>`:'');
+ return `<article class="jr"><div class="jh"><b>${esc(fmtL(e.d))}</b>${e.hz?`<span>Screenshot ${esc(e.hz)}</span>`:''}</div>
+ ${due?`<div class="jd${due.now?' now':''}"><b>${esc(due.txt)}</b><span>Rückblick am ${esc(fmtL(due.due))}</span></div>`:''}${e.t?`<p class="jt">${esc(e.t)}</p>`:''}
+ ${foot?`<div class="jm">${foot}</div>`:''}</article>`;
 }
 function jView(p,mode){
- const c=col(p),all=jrOf(p.id),has=id=>all.some(e=>e.th===id),of=id=>all.filter(e=>e.th===id).sort((a,b)=>b.d.localeCompare(a.d));
- const mine=mode!=='admin',cats=JT.filter(t=>has(t[0]));
- if(selJ&&!has(selJ))selJ='';
+ const c=col(p),all=jrOf(p.id),has=id=>all.some(e=>e.th===id),of=id=>all.filter(e=>e.th===id).sort((a,b)=>a.d.localeCompare(b.d));   /* das Älteste steht oben */
+ const mine=mode!=='admin',cats=JTH.filter(x=>x.ids.some(has));
+ if(selJ&&!has(selJ)&&!cats.some(x=>x.id===selJ))selJ='';
  if(!all.length)return `<div class="card"><p class="empty">${mine?'Sobald Kevin deine ersten Antworten einträgt, kannst du sie hier jederzeit nachlesen, zum Beispiel warum du Musik machst und wo du in einem Jahr sein willst.':'Für '+esc(p.name)+' ist noch kein Text eingetragen.'}</p></div>`+(mine?'':jForm(p));
- let h=`<div class="chips"><button class="chip${selJ?'':' on'}" data-a="jsel" data-th="">Alles</button>${cats.map(t=>`<button class="chip${selJ===t[0]?' on':''}" data-a="jsel" data-th="${t[0]}">${esc(t[2])}</button>`).join('')}</div>${mine?'':`<p class="hint">${esc(p.name)} sieht diese Texte auf der eigenen Seite auch.</p>`}`;
+ let h=`<div class="chips"><button class="chip${selJ?'':' on'}" data-a="jsel" data-th="">Alles</button>${cats.map(x=>`<button class="chip${selJ===x.id||x.ids.includes(selJ)?' on':''}" data-a="jsel" data-th="${x.id}">${esc(x.name)}</button>`).join('')}</div>${mine?'':`<p class="hint">${esc(p.name)} sieht diese Texte auf der eigenen Seite auch.</p>`}`;
  const list=id=>of(id).map(e=>jEntry(p,e,mode)).join('');
  const card=(title,body,cls)=>`<div class="card mt${cls?' '+cls:''}" style="--c:${c}"><h2>${esc(title)}</h2>${body}</div>`;
+ /* ein Thema: allein eine Karte, als Gruppe mit Zwischenüberschriften. Die Handyzeit behält ihre eigene Karte mit der Auswertung. */
+ const thema=x=>{
+  if(x.ids.length===1)return x.id==='handy'?hView(p,mode):card(x.name,list(x.id),x.id==='warum'?'jbig':'');
+  const ids=x.ids.filter(has),rest=ids.filter(i=>i!=='handy');
+  return (ids.includes('handy')?hView(p,mode):'')+(rest.length?card(x.name,`<div class="jl${x.id==='ziele'?' rail':''}">${rest.map(i=>`<section>${i==='ziel'?'':`<h3>${esc(jT(i)[1])}</h3>`}${list(i)}</section>`).join('')}</div>`):'');
+ };
+ const x=selJ&&cats.find(x=>x.id===selJ);
  if(selJ==='handy')h+=hView(p,mode);
- else if(selJ)h+=card(jT(selJ)[1],list(selJ),selJ==='warum'?'jbig':'');
- else{
-  const done=new Set();
-  JT.forEach(t=>{
-   if(done.has(t[0]))return;
-   const g=JG.find(g=>g[2].includes(t[0])),ids=g?g[2].filter(has):has(t[0])?[t[0]]:[];
-   (g?g[2]:[t[0]]).forEach(x=>done.add(x));if(!ids.length)return;
-   if(t[0]==='handy'){h+=hView(p,mode);return}
-   h+=g?card(g[1],`<div class="jl${g[0]==='ziele'?' rail':''}">${ids.map(x=>`<section><h3>${esc(jT(x)[1])}</h3>${list(x)}</section>`).join('')}</div>`):card(t[1],list(t[0]),t[0]==='warum'?'jbig':'');
-  });
- }
+ else if(x)h+=thema(x);
+ else if(selJ)h+=card(jT(selJ)[1],list(selJ));
+ else cats.forEach(x=>{h+=thema(x)});
  return h+(mine?'':jForm(p));
 }
 const jDraft=pid=>jDrafts[pid]=jDrafts[pid]||{id:'',th:'warum',d:today(),t:'',a:'',m:''};
@@ -592,7 +592,6 @@ function jForm(p){
  <form data-form="jr" data-pid="${esc(p.id)}"><div class="row"><label>Thema<select name="th">${JT.map(t=>`<option value="${t[0]}"${f.th===t[0]?' selected':''}>${esc(t[1])}</option>`).join('')}</select></label><label style="flex:0 1 190px">Geschrieben am<input type="date" name="d" value="${esc(f.d)}" required></label></div>
  <p class="hint" id="hzhint"${f.th==='handy'?'':' hidden'}>Mit diesen Zeilen zeichnet das Board die Auswertung (alles freiwillig außer Zeitraum und Schnitt oder Gesamt):<br>Zeitraum: 14.12.2026 bis 20.12.2026<br>Schnitt: 5h 10min<br>Gesamt: 36h 10min<br>Vorwoche: -7 %<br>Tage: Mo 5h, Di 4h 30min<br>Bereiche: Soziale Netze 12h, Unterhaltung 9h<br>Apps: YouTube 8h, Instagram 6h</p>
  <label class="mt">Text von ${esc(p.name)}<textarea name="t" maxlength="6000" style="height:150px">${esc(f.t)}</textarea></label>
- <label class="mt">Deine Antwort (freiwillig)<textarea name="a" maxlength="4000">${esc(f.a)}</textarea></label>
  <label class="mt">Link zur Discord-Nachricht (freiwillig)<input name="m" value="${esc(f.m)}" placeholder="Rechtsklick auf die Nachricht, Nachrichtenlink kopieren"></label>
  <div class="row mt"><button class="btn">${f.id?'Änderung speichern':'Eintragen'}</button>${f.id?`<button type="button" class="btn g" data-a="jcancel" data-pid="${esc(p.id)}">Abbrechen</button>`:''}</div></form></div>`;
 }
@@ -1118,7 +1117,7 @@ document.addEventListener('submit',async e=>{
  if(!p)return;
  if(kind==='note'){const t=v('t');if(!t)return;const n={id:uid(),d:today(),t,th:noteTh};change(p,[{o:'note+',pid:p.id,n}],()=>{p.notes.push(n)},'Notiz gespeichert.');delete drafts[p.id];selTh=noteTh;render();return}
  if(kind==='jr'){
-  const f=jDraft(p.id),pid=p.id,lm=/channels\/\d+\/(\d+)\/(\d+)/.exec(v('m')),e={id:f.id||uid(),th:v('th'),d:v('d'),t:v('t'),a:v('a'),m:lm?lm[1]+'/'+lm[2]:''};
+  const f=jDraft(p.id),pid=p.id,lm=/channels\/\d+\/(\d+)\/(\d+)/.exec(v('m')),e={id:f.id||uid(),th:v('th'),d:v('d'),t:v('t'),a:'',m:lm?lm[1]+'/'+lm[2]:''};
   if(!e.t){toast('Der Text fehlt noch.');return}
   if(!okD(e.d)){toast('Bitte ein Datum wählen.');return}
   if(v('m')&&!lm){toast('Der Discord-Link passt nicht. Am besten „Nachrichtenlink kopieren“ nehmen.');return}
