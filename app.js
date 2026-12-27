@@ -1,7 +1,7 @@
 /* Catalystik Synthesis – Board · App (Schüler, Mentoren, Masterboard) */
 (()=>{
 'use strict';
-const VER='1.9';
+const VER='1.01';
 const C=window.CS_CFG||{};
 const GUILD='1575605635322744907';
 const CH=[['0','Willkommen'],['1','Mindset'],['2','Pre-Modul'],['3.1','Kick & Bass'],['3.2','Drums'],['3.3','Leads'],['3.4','Rhythmik'],['3.5','One-Shots & Ear Candy'],['4','Arrangement'],['5','Mixing'],['6','Mastering'],['7','Zusatz'],['8','Mirrorworld'],['9','Versatile']];
@@ -559,7 +559,7 @@ function hBoard(A){
  <p class="hint">Die 7 Kästchen sind die Wochen bis zum 01.02.: voll heißt Screenshot da, halb heißt Zwischenstand, rot durchgestrichen heißt fehlt. Tipp auf jemanden für die ganze Auswertung.</p></div>`;
 }
 function jEntry(p,e,mode){
- const [ch,id]=String(e.m||'').split('/'),due=jDue(e),foot=(ch&&id?`<a href="https://discord.com/channels/${GUILD}/${esc(ch)}/${esc(id)}" target="_blank" rel="noopener">In Discord ansehen</a>`:'')+(mode==='admin'?`<button class="btn g s" data-a="jedit" data-pid="${esc(p.id)}" data-id="${esc(e.id)}">Bearbeiten</button><button class="btn g s" data-a="jdel" data-pid="${esc(p.id)}" data-id="${esc(e.id)}">Löschen</button>`:'');
+ const [ch,id]=String(e.m||'').split('/'),due=jDue(e),foot=(e.pdf?`<button class="btn s" data-a="pdf" data-pid="${esc(p.id)}" data-id="${esc(e.id)}">PDF ansehen</button>`:'')+(ch&&id?`<a href="https://discord.com/channels/${GUILD}/${esc(ch)}/${esc(id)}" target="_blank" rel="noopener">In Discord ansehen</a>`:'')+(mode==='admin'?`<button class="btn g s" data-a="jedit" data-pid="${esc(p.id)}" data-id="${esc(e.id)}">Bearbeiten</button><button class="btn g s" data-a="jdel" data-pid="${esc(p.id)}" data-id="${esc(e.id)}">Löschen</button>`:'');
  return `<article class="jr"><div class="jh"><b>${esc(fmtL(e.d))}</b>${e.hz?`<span>Screenshot ${esc(e.hz)}</span>`:''}</div>
  ${due?`<div class="jd${due.now?' now':''}"><b>${esc(due.txt)}</b><span>Rückblick am ${esc(fmtL(due.due))}</span></div>`:''}${e.t?`<p class="jt">${esc(e.t)}</p>`:''}
  ${foot?`<div class="jm">${foot}</div>`:''}</article>`;
@@ -912,7 +912,35 @@ function doUndo(){if(!undo)return;const u=undo;undo=null;toastEl.classList.remov
 
 /* ---------- Fenster ---------- */
 function sheet(html){sheetEl.innerHTML=`<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;sheetEl.classList.add('on')}
-function closeSheet(){sheetEl.classList.remove('on');sheetEl.innerHTML=''}
+function closeSheet(){pdfWeg();sheetEl.classList.remove('on');sheetEl.innerHTML=''}
+/* PDF zum Rückblick: kommt in Stücken vom Google-Skript und liegt nur im Arbeitsspeicher, solange das Fenster offen ist */
+let pdfLauf=0,pdfUrl='';
+function pdfWeg(){pdfLauf++;if(pdfUrl){const u=pdfUrl;pdfUrl='';setTimeout(()=>URL.revokeObjectURL(u),60000)}}
+const b64Bytes=s=>{const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
+const mb=g=>g<1e6?Math.max(1,Math.round(g/1e3))+' KB':(g/1e6).toLocaleString('de-DE',{maximumFractionDigits:1})+' MB';
+async function pdfLaden(pid,id){
+ pdfWeg();
+ const lauf=pdfLauf,da=()=>lauf===pdfLauf,e=jrOf(pid).find(x=>x.id===id),kopf='<h2>Dein PDF<button class="btn g s" data-a="sheetClose">Schließen</button></h2>'.replace('Dein',isAdmin()?'Das':'Dein');
+ if(!e)return;
+ sheet(`${kopf}<p id="pdft" role="status">Lädt … (${mb(e.pdf)})</p><progress id="pdfp" max="1" value="0" aria-label="Wie viel vom PDF schon geladen ist"></progress>`);
+ const hol=n=>api('pdf',{pid,id,n});
+ try{
+  const r=await hol(0);if(!da())return;
+  const teile=[b64Bytes(r.b)];let fertig=1,next=1;
+  const zeig=()=>{const x=document.getElementById('pdfp');if(x)x.value=fertig/r.teile};zeig();
+  const arbeiter=async()=>{while(next<r.teile&&da()){const n=next++,q=await hol(n);teile[n]=b64Bytes(q.b);fertig++;if(da())zeig()}};
+  await Promise.all([arbeiter(),arbeiter()]);if(!da())return;
+  const blob=new Blob(teile,{type:'application/pdf'});
+  if(blob.size!==r.g)throw new Error('Das PDF kam nicht vollständig an. Versuch es nochmal.');
+  pdfUrl=URL.createObjectURL(blob);
+  sheet(`${kopf}<p role="status">Fertig geladen (${mb(r.g)}).</p><div class="row mt"><a class="btn p" href="${pdfUrl}" target="_blank" rel="noopener">PDF öffnen</a><a class="btn g" href="${pdfUrl}" download="${esc(r.name)}">Speichern</a></div>`);
+  const a=sheetEl.querySelector('a.btn');if(a)a.focus();
+ }catch(x){
+  if(!da())return;
+  if(x.code==='login'){logout(true);return}
+  sheet(`${kopf}<p role="alert">${esc(x.message)}</p><div class="row mt"><button class="btn" data-a="pdf" data-pid="${esc(pid)}" data-id="${esc(id)}">Nochmal versuchen</button></div>`);
+ }
+}
 function applySkin(){document.documentElement.dataset.skin=skin;ls.set('cs-skin',skin)}
 function skinSheet(){sheet(`<h2>Skin wählen<button class="btn g s" data-a="sheetClose">Schließen</button></h2>${SKINS.map(([id,name,desc,pv])=>`<button class="skin${skin===id?' on':''}" data-a="skin" data-id="${id}"><span class="pv">${pv.map(c=>`<i style="background:${c}"></i>`).join('')}</span><span>${esc(name)}<small>${esc(desc)}</small></span></button>`).join('')}<p class="hint">${D?'Der Skin gilt auf allen deinen Geräten.':'Gilt auf diesem Gerät.'}</p>`)}
 function acctSheet(){
@@ -1039,6 +1067,7 @@ document.addEventListener('click',e=>{
   case 'nth':noteTh=t.dataset.th;render();return;
   case 'edit':edit=!edit;render();return;
   case 'step':stepTap(p,t.dataset.id);return;
+  case 'pdf':pdfLaden(p.id,t.dataset.id);return;
   case 'vw':{const id=t.dataset.id,old=p.vw[id],nv=!old;send([{o:'vw',pid:p.id,vid:id,v:nv}],{local:()=>{if(nv)p.vw[id]=today();else delete p.vw[id]},label:nv?'Video als geguckt markiert.':'Haken entfernt.',undo:{ops:[{o:'vw',pid:p.id,vid:id,v:!nv}],local:()=>{if(old)p.vw[id]=old;else delete p.vw[id]}}});return}
   case 'kap':{const k=t.dataset.k,man=p.kap[k]||'gesperrt',nv=man==='gesperrt'?'frei':'gesperrt';change(p,[{o:'kap',pid:p.id,k,v:nv}],()=>{p.kap[k]=nv},chName(k)+' ist für '+p.name+' jetzt '+(nv==='frei'?'frei':'gesperrt')+'.');if(t.dataset.sheet)kapSheet(k);return}
   case 'col':{const i=+t.dataset.i;change(p,[{o:'field',pid:p.id,f:'color',v:i}],()=>{p.color=i},false);return}
@@ -1131,6 +1160,7 @@ document.addEventListener('submit',async e=>{
   if(v('m')&&!lm){toast('Der Discord-Link passt nicht. Am besten „Nachrichtenlink kopieren“ nehmen.');return}
   D.jr=D.jr||{};
   const old=f.id?clone(jrOf(pid).find(x=>x.id===f.id)||null):null;
+  if(old&&old.pdf)e.pdf=old.pdf;
   if(f.id&&!old){toast('Diesen Text gibt es nicht mehr.');delete jDrafts[pid];render();return}
   const put=x=>()=>{D.jr[pid]=jrOf(pid).filter(y=>y.id!==x.id).concat([x])};
   const keep=Object.assign({},f,{th:e.th,d:e.d,t:e.t,a:e.a,m:v('m')}),fail=()=>{if(!jDraft(pid).t)jDrafts[pid]=keep};   /* klappt das Speichern nicht, steht der Text wieder im Feld */
