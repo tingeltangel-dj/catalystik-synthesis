@@ -1,7 +1,7 @@
 /* Catalystik Synthesis – Board · App (Schüler, Mentoren, Masterboard) */
 (()=>{
 'use strict';
-const VER='1.8';
+const VER='1.9';
 const C=window.CS_CFG||{};
 const GUILD='1575605635322744907';
 const CH=[['0','Willkommen'],['1','Mindset'],['2','Pre-Modul'],['3.1','Kick & Bass'],['3.2','Drums'],['3.3','Leads'],['3.4','Rhythmik'],['3.5','One-Shots & Ear Candy'],['4','Arrangement'],['5','Mixing'],['6','Mastering'],['7','Zusatz'],['8','Mirrorworld'],['9','Versatile']];
@@ -737,11 +737,19 @@ function todoItems(){
  const a=act().filter(p=>!intro(p)),b=act().filter(p=>!(userOf(p.id)||{}).hasPw);
  return [a.length&&['Noch nicht vorgestellt','In #willkommen-und-start fehlt noch der erste Post.',a,'kapitel'],b.length&&['Noch kein Passwort','Antippen und ein Startpasswort erzeugen.',b,'profil']].filter(Boolean);
 }
+/* Wer hat schon ein eigenes Passwort? Steht nur im Masterboard, die Angabe bekommt vom Skript auch nur der Admin. */
+const eigenPw=u=>!!u&&u.hasPw&&!u.neu;
+function pwStand(A){
+ if(!A.length||!D.users)return'';
+ const ohne=A.filter(p=>!eigenPw(userOf(p.id))),M=D.users.filter(u=>u.role==='mentor'&&u.hasPw&&!u.off),m=M.length?`<small class="pwm">Mentoren: ${M.filter(eigenPw).length} von ${M.length}</small>`:'';
+ const t=`Eigenes Passwort: ${A.length-ohne.length} von ${A.length}`;
+ return ohne.length?`<details class="more pwst" data-keep="pwst"><summary>${t}</summary><p class="hint">Noch keins: ${ohne.map(p=>esc(p.name)).join(', ')}</p>${m}</details>`:`<p class="pwst ok">✓ ${t}${m}</p>`;
+}
 function vHeute(){
  const A=act(),al=allAlerts(),ids=A.map(p=>p.id),wk=weekStats(ids,monday(today())),T=todoItems(),top=boardRows().filter(r=>r.open.length).sort((a,b)=>b.open.length-a.open.length).slice(0,3);
  return `<div class="head"><div class="hx"><h1>Wer steht wo?</h1><p>${A.length===1?'Ein Schüler ist':A.length+' Schüler sind'} dabei. ${al.length?`<b>${al.length===1?'Ein neuer Post wartet':al.length+' neue Posts warten'} auf dich.</b>`:'Gerade wartet niemand auf dich.'}</p></div></div>
  ${al.length?`<div class="card" style="margin-bottom:18px"><h2>Du bist dran</h2><div class="items">${al.map(alertRow).join('')}</div><p class="hint">${esc(dcText())}</p></div>`:''}
- <div class="card">${A.length?matrix(A):'<p class="empty">Noch keine aktiven Schüler.</p>'}<p class="hint">Je voller das Feld, desto weiter. Tipp auf einen Namen für die ganze Seite, auf ein Feld für das Kapitel oder oben auf ein Kürzel, um ein Kapitel für alle freizuschalten.${al.length?'':' '+esc(dcText())+'.'}</p></div>
+ <div class="card">${A.length?matrix(A):'<p class="empty">Noch keine aktiven Schüler.</p>'}<p class="hint">Je voller das Feld, desto weiter. Tipp auf einen Namen für die ganze Seite, auf ein Feld für das Kapitel oder oben auf ein Kürzel, um ein Kapitel für alle freizuschalten.${al.length?'':' '+esc(dcText())+'.'}</p>${pwStand(A)}</div>
  ${T.length?`<div class="card mt"><h2>Noch einzurichten</h2>${T.map(([t,s,l,tb])=>`<div class="brow"><div class="bh"><span class="t">${t}<small>${s}</small></span></div><div class="chips">${l.map(p=>`<button class="pc" style="--c:${col(p)}" data-a="sel" data-id="${esc(p.id)}" data-tab="${tb}"><i></i>${esc(p.name)}</button>`).join('')}</div></div>`).join('')}</div>`:''}
  <div class="duo mt"><div class="card"><h2>Diese Woche im Studio</h2>${weekStrip(ids,'all')}<p class="wkt">${wk.all?wk.ja+' von '+wk.all+' Sessions gemacht.':'Für diese Woche hat noch niemand eine Session geplant.'}</p>${soonRows(ids,3)}<div class="foot"><button class="btn g" data-a="nav" data-id="kalender">Kalender öffnen</button></div></div>
  <div class="card"><h2>Daran hängen die meisten</h2>${top.length?`<div class="items">${top.map(r=>`<div class="item"><span class="t">${esc(r.t)}<small>${r.open.length} von ${r.all} offen</small></span><span class="ppl">${r.open.slice(0,6).map(p=>symT(p.sym,col(p))).join('')}</span></div>`).join('')}</div>`:'<p class="empty">Alles Freigeschaltete ist bestanden.</p>'}<div class="foot"><button class="btn g" data-a="nav" data-id="aufgaben">Alle Aufgaben</button></div></div></div>
@@ -841,7 +849,7 @@ function tabLogin(p){
  return `<div class="card mt"><h2>Login von ${esc(p.name)}</h2>
  <dl><div><dt>Rang</dt><dd>${esc(ROLE_N[u.role]||'Reagenz')}</dd></div><div><dt>Login</dt><dd>${pwTxt(u)}</dd></div><div><dt>Zuletzt aktiv</dt><dd>${esc(seenTxt(u.seen))}</dd></div></dl>
  <div class="row mt"><button class="btn" data-a="pwnew" data-uid="${esc(p.id)}" data-has="${u.hasPw?1:''}">${u.hasPw?'Passwort zurücksetzen':'Startpasswort erzeugen'}</button>${u.hasPw?`<button class="btn g" data-a="loginTog" data-uid="${esc(p.id)}" data-v="${u.off?1:0}">${u.off?'Login einschalten':'Login ausschalten'}</button>`:''}</div>
- <p class="hint">Zurücksetzen macht ein neues Startpasswort: Name aus Discord plus zwei zufällige Ziffern. Du siehst es nur einmal, schick es ${esc(p.name)} selbst. Beim nächsten Einloggen muss ${esc(p.name)} sich dann ein eigenes aussuchen.</p></div>`;
+ <p class="hint">Zurücksetzen macht ein neues Startpasswort. Du siehst es nur einmal, schick es ${esc(p.name)} selbst. Beim nächsten Einloggen muss ${esc(p.name)} sich dann ein eigenes aussuchen.</p></div>`;
 }
 const ATABS=[['uebersicht','Übersicht'],['kapitel','Kapitel'],['kalender','Kalender'],['rueckblick','Rückblick'],['notizen','Notizen'],['profil','Profil & Login']];
 function person(p){
