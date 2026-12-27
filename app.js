@@ -1,10 +1,10 @@
 /* Catalystik Synthesis – Board · App (Schüler, Mentoren, Masterboard) */
 (()=>{
 'use strict';
-const VER='1.02';
+const VER='1.03';
 const C=window.CS_CFG||{};
 const GUILD='1575605635322744907';
-const CH=[['0','Willkommen'],['1','Mindset'],['2','Pre-Modul'],['3.1','Kick & Bass'],['3.2','Drums'],['3.3','Leads'],['3.4','Rhythmik'],['3.5','One-Shots & Ear Candy'],['4','Arrangement'],['5','Mixing'],['6','Mastering'],['7','Zusatz'],['8','Mirrorworld'],['9','Versatile']];
+const CH=[['0','Willkommen'],['1','Mindset'],['2','Pre-Modul'],['3.1','Kick & Bass'],['3.2','Drums'],['3.3','Leads'],['3.4','Rhythmik'],['3.5','One-Shots & Ear Candy'],['3.6','Rezeptwünsche'],['4','Arrangement'],['5','Mixing'],['6','Mastering'],['7','Zusatz'],['8','Mirrorworld'],['9','Versatile']];
 const KS=['gesperrt','frei','läuft','fertig'];
 const ST=['aktiv','wartet','pausiert','raus','test'];
 const COLORS=['#35e0b4','#4db7df','#b06cff','#ff5089','#f5a742','#f2d43d','#6fd06a','#ff7a5c','#7f9cff','#e879c9'];
@@ -134,12 +134,17 @@ function units(p,k){
 }
 const isDone=u=>!!u.st&&(u.st.s==='ok'||u.st.s==='done');
 /* Videos: selbst abgehakt oder automatisch, sobald die Hausaufgabe dazu bestanden ist */
-const VIDS=()=>D&&D.vids||{};
+/* Geplante Videos (g) stehen nur im Kapitel und zählen nirgends mit, bis sie gedreht sind */
+let vSrc=null,vEcht={};
+const VIDS=()=>{const v=D&&D.vids||{};if(v!==vSrc){vSrc=v;vEcht={};for(const k in v)vEcht[k]=(v[k]||[]).filter(x=>!x.g)}return vEcht};
+const PLAN=k=>((D&&D.vids||{})[k]||[]).filter(v=>v.g);
+/* Kapitel 3.6 zählt erst als Kapitel mit, wenn darin ein echtes Video oder eine Hausaufgabe ist */
+const chZ=()=>CH.filter(([k])=>k!=='3.6'||(VIDS()[k]||[]).length||(TPL()[k]||[]).length);
 function vidState(p,v){
  const own=vidHw(p,v);if(own)return own;
  if(p.vw[v.id])return{self:true,d:p.vw[v.id]};
  /* Kevins Regel: Wer eine spätere Hausaufgabe hat, hat auch die Videos davor geguckt (Kapitel 0 bis 6 laufen der Reihe nach) */
- const all=CH.slice(0,11).flatMap(([k])=>VIDS()[k]||[]),i=all.findIndex(x=>x.id===v.id);
+ const all=CH.filter(([k])=>k!=='3.6').slice(0,11).flatMap(([k])=>VIDS()[k]||[]),i=all.findIndex(x=>x.id===v.id);
  if(i>=0)for(const x of all.slice(i+1)){const h=(x.b||x.id)!==(v.b||v.id)&&/^\d/.test(x.b||x.id)&&vidHw(p,x);if(h)return h}
  return null;
 }
@@ -281,7 +286,7 @@ function change(p,ops,fn,label){
 
 /* ---------- Bausteine ---------- */
 /* Jedes Kapitel ist ein Element: Kürzel, kurzer Name, Gruppe (Farbe) */
-const EL={'0':['Wi','Willkommen','a'],'1':['Mi','Mindset','a'],'2':['Pm','Pre-Modul','a'],'3.1':['Kb','Kick & Bass','b'],'3.2':['Dr','Drums','b'],'3.3':['Le','Leads','b'],'3.4':['Rh','Rhythmik','b'],'3.5':['Os','One-Shots','b'],'4':['Ar','Arrangement','c'],'5':['Mx','Mixing','c'],'6':['Ma','Mastering','c'],'7':['Zu','Zusatz','d'],'8':['Mw','Mirrorworld','d'],'9':['Ve','Versatile','d']};
+const EL={'0':['Wi','Willkommen','a'],'1':['Mi','Mindset','a'],'2':['Pm','Pre-Modul','a'],'3.1':['Kb','Kick & Bass','b'],'3.2':['Dr','Drums','b'],'3.3':['Le','Leads','b'],'3.4':['Rh','Rhythmik','b'],'3.5':['Os','One-Shots','b'],'3.6':['Rw','Wünsche','b'],'4':['Ar','Arrangement','c'],'5':['Mx','Mixing','c'],'6':['Ma','Mastering','c'],'7':['Zu','Zusatz','d'],'8':['Mw','Mirrorworld','d'],'9':['Ve','Versatile','d']};
 const GRP=[['a','Grundlagen'],['b','Sounddesign'],['c','Track fertig machen'],['d','Extras']];
 /* Discord-Kanäle der Kapitel: dort hängen die Videos */
 const CHD={'0':'1575606399889576027','1':'1575606420441669853','2':'1575606445314019560','3.1':'1575606470081388554','3.2':'1575606526557683884','3.3':'1575606551157153942','3.4':'1575606576956317817','3.5':'1575606606610309161','4':'1575606662377775266','5':'1575606688097112237','6':'1575606712604303460','7':'1575606736830730341','8':'1575606793890046012','9':'1575606818397233293'};
@@ -297,7 +302,7 @@ function fill(p,k){
  const us=units(p,k),vs=VIDS()[k]||[],n=us.length+vs.length;
  return n?Math.min(99,Math.round((us.filter(isDone).length+vs.length-openVids(p,k).length)/n*100)):0;
 }
-const doneCh=p=>CH.filter(([k])=>eff(p,k)==='fertig').length;
+const doneCh=p=>chZ().filter(([k])=>eff(p,k)==='fertig').length;
 function elTile(p,k,o={}){
  const [s,n,g]=EL[k]||[k,chName(k),'a'],st=eff(p,k),zu=st==='gesperrt',f=zu?0:fill(p,k),voll=st==='fertig';
  const mk=zu?I.lock:voll?'✓':f?f+' %':'';
@@ -371,14 +376,19 @@ function extraView(p,k,mode){
  if(admin)h+=`<details class="more" data-keep="x-${esc(k)}"><summary>Extra-Aufgabe für ${esc(p.name)}</summary><form class="row" data-form="xadd" data-pid="${esc(p.id)}" data-kap="${esc(k)}"><label>Titel<input name="t" placeholder="Was soll ${esc(p.name)} machen?"></label><button class="btn">Anlegen</button></form></details>`;
  return h;
 }
+/* Geplante Videos: nur Titel, nichts zum Abhaken */
+function planView(k,mode){
+ const L=PLAN(k);
+ return L.length?`<section class="plan"><h3>${k==='3.6'?'Aus euren Lieblingsstellen':'Kommt noch'}</h3><p>${mode==='admin'?'Zählen erst mit, wenn das Video gedreht ist.':'Diese Videos sind geplant. Du musst dafür noch nichts machen.'}</p><ol>${L.map(v=>`<li><span>${esc(v.id.replace(/-/g,'.'))}</span>${esc(v.t)}</li>`).join('')}</ol></section>`:'';
+}
 /* Ein Kapitel im Detail */
 function chapterCard(p,k,mode){
  const zu=eff(p,k)==='gesperrt',L=lessons(p,k),us=units(p,k),vs=VIDS()[k]||[],n=us.length+vs.length,d=us.filter(isDone).length+vs.length-openVids(p,k).length,admin=mode==='admin',man=(p.kap[k]||'gesperrt')!=='gesperrt';
- const sub=zu?(admin?esc(p.name)+' sieht dieses Kapitel noch nicht'+(us.some(u=>u.ex)?', auch die Extra-Aufgabe nicht.':'.'):'Dieses Kapitel schaltet Kevin noch frei.'):!n?'Offen. Videos und Hausaufgaben kommen noch.':d===n?'Geschafft.':d+' von '+n+' Schritten erledigt';
+ const sub=zu?(admin?esc(p.name)+' sieht dieses Kapitel noch nicht'+(us.some(u=>u.ex)?', auch die Extra-Aufgabe nicht.':'.'):'Dieses Kapitel schaltet Kevin noch frei.'):!n?(PLAN(k).length?PLAN(k).length+(PLAN(k).length===1?' Video ist':' Videos sind')+' geplant.':'Offen. Videos und Hausaufgaben kommen noch.'):d===n?'Geschafft.':d+' von '+n+' Schritten erledigt';
  return `<div class="card" id="kap">
- <div class="ch">${elTile(p,k,{big:1})}<div class="cx"><h2>${esc(chName(k))}</h2><p>${sub}</p></div>
+ <div class="ch">${elTile(p,k,{big:1})}<div class="cx"><h2>${esc(chName(k)).replace('Rezeptw','Rezept&shy;w')}</h2><p>${sub}</p></div>
  <div class="ca">${admin?`<button class="btn${zu?' p':' g'}" data-a="kap" data-pid="${esc(p.id)}" data-k="${esc(k)}">${man?'Wieder sperren':'Für '+esc(p.name)+' freischalten'}</button>`:!zu&&CHD[k]?`<a class="btn g" href="${dch(CHD[k])}" ${ext}>Videos in Discord</a>`:''}</div></div>
- ${zu&&!admin?'':L.map(l=>lessonView(p,l,mode)).join('')+extraView(p,k,mode)}</div>`;
+ ${zu&&!admin?'':L.map(l=>lessonView(p,l,mode)).join('')+planView(k,mode)+extraView(p,k,mode)}</div>`;
 }
 function listCard(p,k,mode){
  const us=units(p,k);
@@ -610,7 +620,7 @@ function viewLogin(){
  <div class="head"><div class="hx"><h1>Wähle dein Element</h1><p>Tipp auf deinen Namen und gib dein Passwort ein.</p></div></div>
  ${loginErr?`<div class="note">${esc(loginErr)}</div>`:''}
  ${loginUsers?loginUsers.length?ptable(loginUsers):'<p class="empty">Noch keine Zugänge freigeschaltet.</p>':'<p class="load">Lädt …</p>'}
- <section class="block"><div class="sh"><h2>Der Weg zum eigenen Track</h2><span class="r">14 Kapitel Psytrance-Mentoring</span></div><div class="path demo" aria-hidden="true">${CH.map(([k])=>{const [s,n,g]=EL[k];return `<div class="el g-${g}"><span class="z">${k}</span><span class="sy">${s}</span><span class="nm">${esc(n)}</span></div>`}).join('')}</div>
+ <section class="block"><div class="sh"><h2>Der Weg zum eigenen Track</h2><span class="r">14 Kapitel Psytrance-Mentoring</span></div><div class="path demo" aria-hidden="true">${CH.filter(([k])=>k!=='3.6').map(([k])=>{const [s,n,g]=EL[k];return `<div class="el g-${g}"><span class="z">${k}</span><span class="sy">${s}</span><span class="nm">${esc(n)}</span></div>`}).join('')}</div>
  <div class="plg">${GRP.map(([g,n])=>`<span class="g-${g}"><i></i>${n}</span>`).join('')}</div></section>
  <p class="ver">Catalystik Synthesis ${VER}</p></div>`;
 }
@@ -679,10 +689,10 @@ function rHeute(p){
  const n=openList(p).length,c=col(p),started=Object.keys(p.steps).length||Object.keys(p.vw).length,wk=weekStats([p.id],monday(today())),dc=doneCh(p),nx=openList(p)[0];
  return `<div class="head">${symT(p.sym,c,'l')}<div class="hx"><h1>Hey ${esc(p.name)}</h1><p>${!started&&n?'Schön, dass du da bist. Fang einfach mit dem ersten Schritt an.':n===0?(CH.every(([k])=>eff(p,k)==='gesperrt')?'Schön, dass du da bist.':'Du bist auf dem neuesten Stand.'):n===1?'Eine Sache ist gerade offen.':n+' Sachen sind gerade offen. Mach eine nach der anderen.'}</p></div></div>
  ${nextCard(p)}
- <section class="block"><div class="sh"><h2>Dein Weg zum eigenen Track</h2><span class="r">${dc} von ${CH.length} Kapiteln geschafft</span></div>${pathView(p,{now:nx&&EL[nx.k]?nx.k:'',leg:1})}</section>
+ <section class="block"><div class="sh"><h2>Dein Weg zum eigenen Track</h2><span class="r">${dc} von ${chZ().length} Kapiteln geschafft</span></div>${pathView(p,{now:nx&&EL[nx.k]?nx.k:'',leg:1})}</section>
  <div class="duo block"><div class="card"><h2>Deine Woche im Studio</h2>${weekStrip([p.id],'me')}<p class="wkt">${wk.all?wk.ja+' von '+wk.all+' Sessions gemacht.':'Für diese Woche ist noch keine Session geplant. Schon 30 Minuten zählen.'}</p>${soonRows([p.id],2)}<div class="foot"><button class="btn g" data-a="plan">Session planen</button></div></div>${jTeaser(p)}</div>`;
 }
-const curK=p=>{const x=openList(p).find(x=>EL[x.k]);if(x)return x.k;const o=CH.filter(([k])=>eff(p,k)!=='gesperrt');return o.length?o[o.length-1][0]:'0'};
+const curK=p=>{const x=openList(p).find(x=>EL[x.k]);if(x)return x.k;const o=chZ().filter(([k])=>eff(p,k)!=='gesperrt');return o.length?o[o.length-1][0]:'0'};
 function rKapitel(p){
  const k=EL[selK]?selK:curK(p);
  return `${units(p,'A').length?listCard(p,'A','view')+'<div class="mt"></div>':''}${pathView(p,{sel:k})}<div class="mt"></div>${chapterCard(p,k,'view')}${p.extra.some(x=>x.kap==='P')||p.projekt==='hat eins'&&units(p,'P').length?listCard(p,'P','view'):''}`;
@@ -900,7 +910,7 @@ function person(p){
  const body=tab==='kapitel'?tabKapitel(p):tab==='song'?songView(p,'admin'):tab==='rueckblick'?jView(p,'admin'):tab==='kalender'?calView(p.id)+statsCard(p.id):tab==='notizen'?tabNotizen(p):tab==='profil'?tabProfil(p)+(edit?'':tabLogin(p)):tabUebersicht(p);
  return `<div class="sw2"><button class="lnk" data-a="nav" data-id="leute">Alle Schüler</button>${A.map(q=>`<button class="sym${x3(q.sym)}${q.id===p.id?' on':''}" style="--c:${col(q)}" data-a="sel" data-id="${esc(q.id)}" title="${esc(q.name)}" aria-label="${esc(q.name)}"${q.id===p.id?' aria-current="true"':''}>${esc(q.sym)}</button>`).join('')}</div>
  <section id="person" data-pid="${esc(p.id)}">
- <div class="head">${symT(p.sym,c,'l')}<div class="hx"><h1>${esc(p.name)}</h1><p>${p.status==='aktiv'?'':'Status: '+esc(p.status)+'. '}${doneCh(p)} von ${CH.length} Kapiteln geschafft, zuletzt da: ${esc(seenTxt((userOf(p.id)||{}).seen))}</p></div></div>
+ <div class="head">${symT(p.sym,c,'l')}<div class="hx"><h1>${esc(p.name)}</h1><p>${p.status==='aktiv'?'':'Status: '+esc(p.status)+'. '}${doneCh(p)} von ${chZ().length} Kapiteln geschafft, zuletzt da: ${esc(seenTxt((userOf(p.id)||{}).seen))}</p></div></div>
  <div class="tabs" role="tablist">${ATABS.map(([id,name])=>`<button role="tab" aria-selected="${tab===id}" class="${tab===id?'on':''}" data-a="tab" data-tab="${id}">${esc(name)}</button>`).join('')}</div>
  ${body}</section>`;
 }

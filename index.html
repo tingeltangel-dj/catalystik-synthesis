@@ -142,11 +142,12 @@ button.el:hover{border-color:var(--c)}
 .g-a{--c:var(--cy)}.g-b{--c:var(--cy2)}.g-c{--c:var(--yel)}.g-d{--c:var(--cy3,color-mix(in srgb,var(--cy) 50%,var(--cy2)))}
 :root[data-skin=gold]{--cy3:#a3c08f}:root[data-skin=goa]{--cy3:#b592ff}:root[data-skin=acid]{--cy3:#4fd6c8}
 .path{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.path:not(.demo){grid-template-columns:repeat(8,minmax(0,1fr))}
 .plg{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:16px;font-size:14px;color:var(--mu2)}
 .plg span{display:inline-flex;align-items:center;gap:8px}
 .plg i{width:11px;height:11px;border-radius:3px;background:var(--c)}
 .plg em{font-style:normal;margin-left:auto}
-@media(max-width:760px){.path{gap:6px}.el{border-radius:6px}.plg em{margin-left:0;flex-basis:100%}}
+@media(max-width:760px){.path:not(.demo){grid-template-columns:repeat(5,minmax(0,1fr))}.path{gap:6px}.el{border-radius:6px}.plg em{margin-left:0;flex-basis:100%}}
 @container (max-width:74px){.el .nm{display:none}.el .sy{bottom:11cqw;font-size:38cqw}.path .el .z{font-size:11px}.el .mk{display:none}}
 .el.big{width:112px;flex:none}
 @media(max-width:760px){.el.big{width:84px}.path .el{aspect-ratio:1/1.08}}
@@ -474,6 +475,7 @@ button.mc:hover{border-color:var(--tx)}
 .jans p{white-space:pre-wrap;font-size:15.5px;line-height:1.5;overflow-wrap:anywhere}
 .jm{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:12px;font-size:14px;color:var(--mu2)}
 .jm a{font-weight:600;text-decoration:none}
+.plan{margin-top:22px;padding-top:22px;border-top:1px solid var(--line)}.plan h3{font-size:17px}.plan p{color:var(--mu2);font-size:15px;margin-top:4px}.plan ol{list-style:none;margin:14px 0 0;padding:0}.plan li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:0 8px;padding:11px 0;font-size:16px;line-height:1.4}.plan li+li{border-top:1px solid var(--line)}.plan li span{color:var(--mu2);font-weight:650;font-variant-numeric:tabular-nums}
 .sgt{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}.sgt p{color:var(--mu2);font-size:15px}.sgt b{color:var(--tx)}
 .sgc{display:flex;gap:4px;align-items:stretch;height:16px;min-width:0}.sgc i{flex:1 1 0;max-width:46px;min-width:5px;border-radius:4px;border:1.5px solid color-mix(in srgb,var(--c) 45%,var(--line))}
 .frisch .sgc i{transform-origin:left;animation:sgi .45s cubic-bezier(.2,.8,.3,1) backwards;animation-delay:calc(var(--i)*70ms)}
