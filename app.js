@@ -1,7 +1,7 @@
 /* Catalystik Synthesis – Board · App (Schüler, Mentoren, Masterboard) */
 (()=>{
 'use strict';
-const VER='1.01';
+const VER='1.02';
 const C=window.CS_CFG||{};
 const GUILD='1575605635322744907';
 const CH=[['0','Willkommen'],['1','Mindset'],['2','Pre-Modul'],['3.1','Kick & Bass'],['3.2','Drums'],['3.3','Leads'],['3.4','Rhythmik'],['3.5','One-Shots & Ear Candy'],['4','Arrangement'],['5','Mixing'],['6','Mastering'],['7','Zusatz'],['8','Mirrorworld'],['9','Versatile']];
@@ -29,6 +29,7 @@ const I={
  cal:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
  lock:'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
  key:'<svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>',
+ song:'<svg viewBox="0 0 24 24"><path d="M9 18V6l11-2.500v12.500"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/></svg>',
  plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
  time:'<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.600-5.900L4 8.500"/><path d="M4 4v4.500h4.500M12 8v4.500l3 2"/></svg>',
  chart:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>'};
@@ -336,7 +337,7 @@ function nextStep(p){const x=openList(p)[0];return x?{u:x,k:x.k,text:openTxt(x)}
 const VT=/^Video\s+(\d+(?:\.\d+)+)\s*(?:·|:|–)\s*(.+)$/;   /* Aufgabe, die „Video 1.4 · Titel“ heißt */
 const uText=u=>(u.ex&&!u.solo?u.ex.t+': '+(isDone(u)?u.t:u.n):isDone(u)?u.t:u.n).replace(/^(Video\s+[\d.]+)\s*·\s*/,'$1: ');
 
-const NAVS={reagenz:[['uebersicht','Heute',I.home],['kapitel','Kapitel',I.flask],['kalender','Kalender',I.cal],['rueckblick','Rückblick',I.time]],
+const NAVS={reagenz:[['uebersicht','Heute',I.home],['kapitel','Kapitel',I.flask],['song','Song',I.song],['kalender','Kalender',I.cal],['rueckblick','Rückblick',I.time]],
  admin:[['heute','Überblick',I.home],['leute','Schüler',I.user],['kalender','Kalender',I.cal],['aufgaben','Aufgaben',I.book]]};
 function topbar(){
  const me=ME(),r=me.role,N=NAVS[r]||[],cur=r==='admin'?(av==='person'?'leute':av):tab,n=r==='admin'?allAlerts().length:0,p=P(me.id);
@@ -653,6 +654,7 @@ function viewReagenz(){
  if(!STABS.some(x=>x[0]===tab))tab='uebersicht';
  const H=(t,s)=>`<div class="head"><div class="hx"><h1>${t}</h1><p>${s}</p></div></div>`;
  const body=tab==='kapitel'?H('Deine Kapitel','Tipp auf ein Element, dann siehst du die Videos und Hausaufgaben dazu.')+rKapitel(p)
+  :tab==='song'?H('Dein Song','Er wächst mit jedem Video ein Stück weiter.')+songView(p,'view')
   :tab==='rueckblick'?H('Dein Rückblick',jrOf(p.id).length?'Das hast du geschrieben. Schau immer mal wieder rein und vergleich, wo du heute stehst.':'Hier sammeln sich deine Texte aus den Hausaufgaben.')+jView(p,'view')
   :tab==='kalender'?H('Dein Studio-Kalender','Plan deine Sessions und hak sie danach ab. Unten in jedem Tag steht, wann Kevin arbeitet, frei hat oder unterwegs ist.')+calView(p.id)+statsCard(p.id)
   :rHeute(p);
@@ -684,6 +686,44 @@ const curK=p=>{const x=openList(p).find(x=>EL[x.k]);if(x)return x.k;const o=CH.f
 function rKapitel(p){
  const k=EL[selK]?selK:curK(p);
  return `${units(p,'A').length?listCard(p,'A','view')+'<div class="mt"></div>':''}${pathView(p,{sel:k})}<div class="mt"></div>${chapterCard(p,k,'view')}${p.extra.some(x=>x.kap==='P')||p.projekt==='hat eins'&&units(p,'P').length?listCard(p,'P','view'):''}`;
+}
+
+/* ---------- Song-Übersicht: wächst mit den Videos. Ein Schritt steht beim Video (v.s) und zeigt den Stand der Hausaufgabe dazu. ---------- */
+function songSteps(p){
+ const out=[];
+ CH.forEach(([k])=>{
+  if(eff(p,k)==='gesperrt')return;const us=units(p,k);
+  (VIDS()[k]||[]).forEach(v=>{
+   if(!v.s||!v.s.t)return;const no=v.id.replace(/-/g,'.');
+   const hw=us.filter(u=>v.s.h?v.s.h.includes(u.id):u.block?u.block.id===(v.b||v.id):u.ex&&(VT.exec(u.ex.t)||[])[1]===no);
+   const ok=hw.length?hw.every(isDone):!!vidState(p,v);
+   out.push({k,v,no,t:v.s.t,w:v.s.w||'',hw,ok,d:ok?(hw.map(u=>u.st&&u.st.d||'').sort().pop()||(vidState(p,v)||{}).d||''):''});
+  });
+ });
+ const i=out.findIndex(x=>!x.ok);if(i>=0)out[i].nu=true;
+ return out;
+}
+const songClips=(L,big)=>`<span class="sgc${big?' big':''}" aria-hidden="true">${L.map((x,i)=>`<i class="g-${(EL[x.k]||[])[2]||'a'}${x.ok?' ok':x.nu?' nu':''}" style="--i:${i}"></i>`).join('')}<i class="wz" style="--i:${L.length}"></i></span>`;
+function songView(p,mode){
+ const L=songSteps(p),nu=L.find(x=>x.nu),n=L.filter(x=>x.ok).length,adm=mode==='admin',idee=jrOf(p.id).filter(e=>e.th==='track'&&String(e.t||'').trim()).sort((a,b)=>String(b.d).localeCompare(String(a.d)))[0];
+ const own=p.chid?dch(p.chid):dch('');
+ if(!L.length)return `<div class="card sg0">${songClips([],1)}<h2>Hier entsteht ${adm?'der Song von '+esc(p.name):'dein Song'}</h2><p class="empty">Mit den Videos kommen nach und nach die Schritte dazu, vom leeren Projekt bis zum fertigen Track.</p></div>`;
+ return `<section class="sg">
+ <div class="sgt">${songClips(L,1)}<p><b>${n} von ${L.length}</b> ${L.length===1?'Schritt':'Schritten'} geschafft</p></div>
+ ${nu?`<div class="next g-${(EL[nu.k]||[])[2]||'a'} sgn"><div class="nb"><p class="nk">${adm?esc(p.name)+' ist gerade hier':'Jetzt dran'}</p><h2>${esc(nu.t)}</h2><p class="nt">${esc(nu.w)}</p>
+ <div class="na">${adm?`<button class="btn g" data-a="chap" data-pid="${esc(p.id)}" data-k="${esc(nu.k)}">Hausaufgabe öffnen</button>`:`<a class="btn p" href="${own}" ${ext}>In Discord posten</a><button class="btn g" data-a="chap" data-pid="${esc(p.id)}" data-k="${esc(nu.k)}">Zu Video ${esc(nu.no)}</button>`}</div></div></div>`
+  :`<div class="card sgf"><h2>Alles geschafft, was bis jetzt dran war</h2><p class="empty">Der nächste Schritt kommt mit einem der nächsten Videos.</p></div>`}
+ <ol class="sgl">${L.map((x,i)=>`<li class="g-${(EL[x.k]||[])[2]||'a'}${x.ok?' ok':x.nu?' nu':''}" style="--i:${i}"><span class="kn">${x.ok?'✓':i+1}</span><div><h3>${esc(x.t)}</h3>${x.nu?'':`<p>${esc(x.w)}</p>`}<small>Video ${esc(x.no)}${x.ok?(x.hw.length?', bestanden':', geguckt')+(x.d?' am '+esc(fmt(x.d)):''):x.nu?', gerade dran':', offen'}</small></div></li>`).join('')}
+ <li class="wz" style="--i:${L.length}"><span class="kn"></span><div><p>Hier geht es mit den nächsten Videos weiter.</p></div></li></ol>
+ ${idee?`<div class="card sgi"><h2>${adm?'Die Idee':'Deine Idee'}</h2><p>${esc(idee.t.trim())}</p>${idee.t.trim().length>180||idee.t.trim().split('\n').length>4?`<div class="foot"><button class="btn g" ${adm?'data-a="tab" data-tab="rueckblick"':'data-a="nav" data-id="rueckblick"'}>Ganz lesen</button></div>`:''}</div>`:''}</section>`;
+}
+/* Einblenden nur beim Öffnen der Seite, nicht bei jedem Nachladen */
+let frTm=0;
+function frisch(){root.classList.add('frisch');clearTimeout(frTm);frTm=setTimeout(()=>root.classList.remove('frisch'),1500)}
+/* Masterboard: wer ist bei welchem Song-Schritt */
+function songBoard(A){
+ const R=A.map(p=>({p,L:songSteps(p)}));if(!R.some(r=>r.L.length))return'';
+ return `<div class="card mt"><h2>Wer ist wo mit dem Song?</h2><div class="sgb">${R.map(({p,L})=>{const nu=L.find(x=>x.nu),n=L.filter(x=>x.ok).length;return `<button data-a="sel" data-id="${esc(p.id)}" data-tab="song" aria-label="${esc(p.name)}: ${n} von ${L.length} Song-Schritten geschafft">${symT(p.sym,col(p))}<span class="nm">${esc(p.name)}</span>${songClips(L)}<span class="wo">${L.length?nu?esc(nu.t):'Alles geschafft':'Noch kein Schritt frei'}</span><span class="z">${L.length?n+' von '+L.length:''}</span></button>`}).join('')}</div></div>`;
 }
 
 /* ---------- Ansicht: Mentor ---------- */
@@ -750,6 +790,7 @@ function vHeute(){
  return `<div class="head"><div class="hx"><h1>Wer steht wo?</h1><p>${A.length===1?'Ein Schüler ist':A.length+' Schüler sind'} dabei. ${al.length?`<b>${al.length===1?'Ein neuer Post wartet':al.length+' neue Posts warten'} auf dich.</b>`:'Gerade wartet niemand auf dich.'}</p></div></div>
  ${al.length?`<div class="card" style="margin-bottom:18px"><h2>Du bist dran</h2><div class="items">${al.map(alertRow).join('')}</div><p class="hint">${esc(dcText())}</p></div>`:''}
  <div class="card">${A.length?matrix(A):'<p class="empty">Noch keine aktiven Schüler.</p>'}<p class="hint">Je voller das Feld, desto weiter. Tipp auf einen Namen für die ganze Seite, auf ein Feld für das Kapitel oder oben auf ein Kürzel, um ein Kapitel für alle freizuschalten.${al.length?'':' '+esc(dcText())+'.'}</p>${pwStand(A)}</div>
+ ${songBoard(A)}
  ${T.length?`<div class="card mt"><h2>Noch einzurichten</h2>${T.map(([t,s,l,tb])=>`<div class="brow"><div class="bh"><span class="t">${t}<small>${s}</small></span></div><div class="chips">${l.map(p=>`<button class="pc" style="--c:${col(p)}" data-a="sel" data-id="${esc(p.id)}" data-tab="${tb}"><i></i>${esc(p.name)}</button>`).join('')}</div></div>`).join('')}</div>`:''}
  <div class="duo mt"><div class="card"><h2>Diese Woche im Studio</h2>${weekStrip(ids,'all')}<p class="wkt">${wk.all?wk.ja+' von '+wk.all+' Sessions gemacht.':'Für diese Woche hat noch niemand eine Session geplant.'}</p>${soonRows(ids,3)}<div class="foot"><button class="btn g" data-a="nav" data-id="kalender">Kalender öffnen</button></div></div>
  <div class="card"><h2>Daran hängen die meisten</h2>${top.length?`<div class="items">${top.map(r=>`<div class="item"><span class="t">${esc(r.t)}<small>${r.open.length} von ${r.all} offen</small></span><span class="ppl">${r.open.slice(0,6).map(p=>symT(p.sym,col(p))).join('')}</span></div>`).join('')}</div>`:'<p class="empty">Alles Freigeschaltete ist bestanden.</p>'}<div class="foot"><button class="btn g" data-a="nav" data-id="aufgaben">Alle Aufgaben</button></div></div></div>
@@ -851,12 +892,12 @@ function tabLogin(p){
  <div class="row mt"><button class="btn" data-a="pwnew" data-uid="${esc(p.id)}" data-has="${u.hasPw?1:''}">${u.hasPw?'Passwort zurücksetzen':'Startpasswort erzeugen'}</button>${u.hasPw?`<button class="btn g" data-a="loginTog" data-uid="${esc(p.id)}" data-v="${u.off?1:0}">${u.off?'Login einschalten':'Login ausschalten'}</button>`:''}</div>
  <p class="hint">Zurücksetzen macht ein neues Startpasswort. Du siehst es nur einmal, schick es ${esc(p.name)} selbst. Beim nächsten Einloggen muss ${esc(p.name)} sich dann ein eigenes aussuchen.</p></div>`;
 }
-const ATABS=[['uebersicht','Übersicht'],['kapitel','Kapitel'],['kalender','Kalender'],['rueckblick','Rückblick'],['notizen','Notizen'],['profil','Profil & Login']];
+const ATABS=[['uebersicht','Übersicht'],['kapitel','Kapitel'],['song','Song'],['kalender','Kalender'],['rueckblick','Rückblick'],['notizen','Notizen'],['profil','Profil & Login']];
 function person(p){
  if(!p)return vLeute();
  if(!ATABS.some(x=>x[0]===tab))tab='uebersicht';
  const c=col(p),A=act();
- const body=tab==='kapitel'?tabKapitel(p):tab==='rueckblick'?jView(p,'admin'):tab==='kalender'?calView(p.id)+statsCard(p.id):tab==='notizen'?tabNotizen(p):tab==='profil'?tabProfil(p)+(edit?'':tabLogin(p)):tabUebersicht(p);
+ const body=tab==='kapitel'?tabKapitel(p):tab==='song'?songView(p,'admin'):tab==='rueckblick'?jView(p,'admin'):tab==='kalender'?calView(p.id)+statsCard(p.id):tab==='notizen'?tabNotizen(p):tab==='profil'?tabProfil(p)+(edit?'':tabLogin(p)):tabUebersicht(p);
  return `<div class="sw2"><button class="lnk" data-a="nav" data-id="leute">Alle Schüler</button>${A.map(q=>`<button class="sym${x3(q.sym)}${q.id===p.id?' on':''}" style="--c:${col(q)}" data-a="sel" data-id="${esc(q.id)}" title="${esc(q.name)}" aria-label="${esc(q.name)}"${q.id===p.id?' aria-current="true"':''}>${esc(q.sym)}</button>`).join('')}</div>
  <section id="person" data-pid="${esc(p.id)}">
  <div class="head">${symT(p.sym,c,'l')}<div class="hx"><h1>${esc(p.name)}</h1><p>${p.status==='aktiv'?'':'Status: '+esc(p.status)+'. '}${doneCh(p)} von ${CH.length} Kapiteln geschafft, zuletzt da: ${esc(seenTxt((userOf(p.id)||{}).seen))}</p></div></div>
@@ -1030,7 +1071,7 @@ document.addEventListener('click',e=>{
   case 'usersOpen':usersSheet();return;
   case 'copy':copyText(JOBS[t.dataset.job]());return;
   case 'copyPw':{const ta=document.getElementById('pwtxt');if(ta)copyText(ta.value);return}
-  case 'nav':{if(!D)return;const id=t.dataset.id;edit=false;addDay='';sesEdit='';calS.me.p='';selJ='';selK='';if(isAdmin())av=AVS.includes(id)?id:'heute';else if(ME().role==='reagenz')tab=id;setHash();render();scrollTo(0,0);return}
+  case 'nav':{if(!D)return;frisch();const id=t.dataset.id;edit=false;addDay='';sesEdit='';calS.me.p='';selJ='';selK='';if(isAdmin())av=AVS.includes(id)?id:'heute';else if(ME().role==='reagenz')tab=id;setHash();render();scrollTo(0,0);return}
   case 'ansicht':{
    const an=!!t.dataset.v;closeSheet();if(an===!!viewP()||!testP())return;
    if(an){zur={av,sel,tab};asS=true;tab='uebersicht'}else{asS=false;const z=zur||{av:'heute',sel,tab:'uebersicht'};av=z.av;sel=z.sel;tab=z.tab;zur=null;fixSel()}
